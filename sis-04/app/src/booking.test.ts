@@ -134,28 +134,28 @@ describe('X1, X2: my own cases from the plan', () => {
   });
 });
 
-describe('B1-B11: boundaries added in the review', () => {
-  test('B1 AC1: 541-570 starts one minute after now', () => {
+describe('W08B1-W08B11: boundaries added in the review', () => {
+  test('W08B1 AC1: 541-570 starts one minute after now', () => {
     expect(decide(input(541, 570))).toBe(true);
   });
 
-  test('B2 AC1: 720-721 is a one-minute booking', () => {
+  test('W08B2 AC1: 720-721 is a one-minute booking', () => {
     expect(decide(input(720, 721))).toBe(true);
   });
 
-  test('B3 AC1: 1380-1440 ends exactly at 24:00 (60 minutes)', () => {
+  test('W08B3 AC1: 1380-1440 ends exactly at 24:00 (60 minutes)', () => {
     expect(decide(input(1380, 1440))).toBe(true);
   });
 
-  test('B4 AC1: -10 to 30 with now = -30 starts before 0', () => {
+  test('W08B4 AC1: -10 to 30 with now = -30 starts before 0', () => {
     expect(decide(input(-10, 30, { now: -30 }))).toBe(false);
   });
 
-  test('B5 AC1: 0-60 with now = -1 starts exactly at 0', () => {
+  test('W08B5 AC1: 0-60 with now = -1 starts exactly at 0', () => {
     expect(decide(input(0, 60, { now: -1 }))).toBe(true);
   });
 
-  test('B7 AC4: 660-720 fills the gap and touches two bookings', () => {
+  test('W08B7 AC4: 660-720 fills the gap and touches two bookings', () => {
     const bookings = [
       { start: 600, end: 660 },
       { start: 720, end: 780 },
@@ -163,7 +163,7 @@ describe('B1-B11: boundaries added in the review', () => {
     expect(decide(input(660, 720, { bookings }))).toBe(true);
   });
 
-  test('B8 AC4: 630-690 overlaps the second of two unsorted bookings', () => {
+  test('W08B8 AC4: 630-690 overlaps the second of two unsorted bookings', () => {
     const bookings = [
       { start: 720, end: 780 },
       { start: 600, end: 660 },
@@ -171,15 +171,15 @@ describe('B1-B11: boundaries added in the review', () => {
     expect(decide(input(630, 690, { bookings }))).toBe(false);
   });
 
-  test('B9 AC1: 660-720 with now = 660 uses the supplied now', () => {
+  test('W08B9 AC1: 660-720 with now = 660 uses the supplied now', () => {
     expect(decide(input(660, 720, { now: 660 }))).toBe(false);
   });
 
-  test('B10 AC1: a NaN start is not a valid interval', () => {
+  test('W08B10 AC1: a NaN start is not a valid interval', () => {
     expect(decide(input(Number.NaN, 720))).toBe(false);
   });
 
-  test('B11 AC1: an Infinity end is past 1440', () => {
+  test('W08B11 AC1: an Infinity end is past 1440', () => {
     expect(decide(input(720, Number.POSITIVE_INFINITY))).toBe(false);
   });
 });
