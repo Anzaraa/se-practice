@@ -1,7 +1,9 @@
+import type { Room } from "./rooms";
 export interface Interval {
   start: number;
   end: number;
 }
+
 
 export interface CanBookInput {
   start: number; // minutes after midnight
@@ -31,4 +33,22 @@ export function canBook({ start, end, now, blocked, bookings }: {
   }
   // keep the room's list current with the slot that was just found free
   return true;
+}
+
+// F3, F5: find the chosen room and decide with ITS blocked status and ITS bookings.
+// An unknown id is not available. Nothing is changed (AC5).
+export function checkRoom(
+  rooms: Room[],
+  roomId: string,
+  request: { start: number; end: number; now: number }
+): boolean {
+  const room = rooms.find((r) => r.id === roomId);
+  if (!room) return false;
+  return canBook({
+    start: request.start,
+    end: request.end,
+    now: request.now,
+    blocked: room.blocked,
+    bookings: room.bookings,
+  });
 }
