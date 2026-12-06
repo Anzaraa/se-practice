@@ -782,25 +782,20 @@ L drops to 1 because a wrong percentage sum or a wrong number of values is now r
 
 | Safeguard | For this project |
 | --- | --- |
-| The task | |
-| Isolation (branch or worktree) | |
-| Allowed files | |
-| Commands | |
-| Time limit | |
-| Prohibited operations | |
-| Required artifacts | |
-| Human approval, failure and rollback | |
+| The task | Fix R2: make `add` reject an expense with an unknown mode or without `--values` in percent / exact mode, with a test `test_R2_...` that fails first |
+| Isolation (branch or worktree) | a new branch `agent/r2-validation` in a separate git worktree; never on `sis-05` or `main` |
+| Allowed files | `project/splitter/validation.py`, `project/tests/test_R2_*.py` only |
+| Commands | only the AGENTS.md safe commands: `python -m pytest`, `ruff check .`, `python -m compileall -q splitter`, the demo run with `--file` in a temporary folder |
+| Time limit | 30 minutes; it stops after 3 failing test runs and reports what it tried |
+| Prohibited operations | the four AGENTS.md forbidden actions; no change to requirements-dev.txt; no edit to existing tests or to `tests/check_sis.py`; no push to main, no merge, no network installs |
+| Required artifacts | a change summary, the `git diff` against the branch base, the full pytest output before and after, the ruff output, a note on what R2 cases are still not covered |
+| Human approval, failure and rollback | I read the diff and the logs before anything is merged; failing tests or a change outside the allowed files = reject and delete the branch and worktree; after a merge, `git revert <commit>` undoes it |
 
 ### 9.2 Release decision
 
-**Decision:** GO / CONDITIONAL / NO-GO
+**Decision:** CONDITIONAL
 
-<!-- Keep one word above. GO is not allowed while any confirmed risk still scores 6 or more.
-     Then 80-150 words: the test evidence, the register, the readiness level. Name at least two
-     risk IDs. -->
-
-<!-- Write your justification below this line -->
-
+The main money risks, R1 and R4, are closed by tests that failed before the fix and pass now (evidence/08_R1_*, 09_R4_*; final run 9 passed). After the mitigations no confirmed risk scores 6 or more (R1 3, R4 3, R2 4, R6 4), so a release is formally allowed. But the readiness level is 0 and ruff still reports errors, so the release is only acceptable with conditions. Before the next version, R2 must be fixed: `add` must check mode and values before saving, so that `balance` does not break for the whole group. R6 must also be fixed: the README examples must use `--file demo.json`. Each fix gets an issue with an owner (me) and a test, and is checked in PR review.
 ---
 
 ## 10. AI reflection
