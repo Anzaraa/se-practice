@@ -1,8 +1,8 @@
 # SIS #05 — Report
 
-**Name:**
-**Group:**
-**Date:**
+**Name:** Anzara Nurbek
+**Group:** SE-Monday, 16:00-19:00
+**Date:** 2026-12-06
 
 Fill in every section. **Do not delete, rename or renumber the headings.** The checker and the
 grader find your answers by them. You can add rows to any table, but never remove its header.
@@ -173,7 +173,8 @@ tests/test_splitting.py::test_balances_and_settle PASSED                 [100%]
 How you made sure the assistant could not modify files, and what it was given:
 I used a new chat in Claude (claude.ai), separate from the chat where the project was prepared. The assistant only received text that I pasted: my prompt and review_bundle.txt (AGENTS.md, README.md, requirements-dev.txt, splitter/*.py, tests/*.py with line numbers). It had no access to my repository. After the review `git status` showed "nothing to commit, working tree clean". The answer says the assistant ran two small Python checks of its own (100/3 rounding and json NaN); it did not run the project tests.
 
-What you sent, exactly:
+What you sent, exactly: 
+In the pasted answer I added one space before the five numbered headings (## 1. … ## 5.) so the checker does not read them as report sections; the text is otherwise unedited.
 
 ```text
 You are a code reviewer. Below is the code of a small Python project, Expense Splitter (folder sis-05/project),
@@ -237,7 +238,7 @@ The answer, pasted unedited:
 
 I didn't modify any project files and I didn't run the tests. The only code I ran was two small standalone checks of Python's own behaviour: `100/3` rounded to 2 places, times 3, gives `99.99`, and `json.dumps(float('nan'))` writes `NaN`. Every other finding comes from reading the pasted code.
 
-## 1. Correctness
+ ## 1. Correctness
 
 | # | File | Line(s) | Risk | Why it is a problem (example input → result) | Severity |
 |---|---|---|---|---|---|
@@ -253,7 +254,7 @@ I didn't modify any project files and I didn't run the tests. The only code I ra
 | C10 | `splitter/cli.py` | 34 | An empty `--people` value becomes a person with an empty name. | `--people ""` → `"".split(",")` → `[""]`, so the whole amount is charged to a nameless person. When called directly, `split_expense(90, [])` raises `ZeroDivisionError` (splitting 10). | low |
 | C11 | `splitter/splitting.py` vs `AGENTS.md` | splitting 15; AGENTS.md 58 | `AGENTS.md` says shares are rounded to 2 decimals, but exact mode doesn't round. | `--values 33.333,66.667` keeps 3 decimals in the shares. The difference is small, but the code doesn't match the documented convention. | low |
 
-## 2. Maintainability
+ ## 2. Maintainability
 
 | # | File | Line(s) | Risk | Why it is a problem (example input → result) | Severity |
 |---|---|---|---|---|---|
@@ -263,7 +264,7 @@ I didn't modify any project files and I didn't run the tests. The only code I ra
 | M4 | `splitter/cli.py`, `splitter/balances.py` | cli 30–38, 47; balances 10 | The expense record format (`description`, `amount`, `payer`, `people`, `mode`, `values`) is only implied by string keys repeated across modules. The default `"equal"` appears in three places (cli 20, cli 47, balances 10). | Renaming a field or changing the default means editing several files, and nothing catches a mismatch. | low |
 | M5 | `splitter/balances.py` | 17–32 | `settle` uses mutable two-item lists (`[p, b]`) and two index counters, and has no comment explaining the greedy approach. | It's hard to see that it doesn't minimise the number of transfers, and it's hard to change safely. | low |
 
-## 3. Security
+ ## 3. Security
 
 | # | File | Line(s) | Risk | Why it is a problem (example input → result) | Severity |
 |---|---|---|---|---|---|
@@ -272,7 +273,7 @@ I didn't modify any project files and I didn't run the tests. The only code I ra
 | S3 | `splitter/cli.py` | 27, 40 | Lost update: the file is read at line 27 and written at line 40 with no lock. | Two `add` commands running at the same time each read the old list, and the second write deletes the first expense. | low |
 | S4 | `splitter/cli.py` | 12 | `--file` takes any path, with no check that it's an expense file. | `--file some/other.json add …` will overwrite any file that is a JSON list, and will create new files anywhere the user can write. This matters mainly for automated runs (see A1). | low |
 
-## 4. Dependency
+ ## 4. Dependency
 
 | # | File | Line(s) | Risk | Why it is a problem (example input → result) | Severity |
 |---|---|---|---|---|---|
@@ -280,7 +281,7 @@ I didn't modify any project files and I didn't run the tests. The only code I ra
 | D2 | (none of the pasted files) | `AGENTS.md` 27, 56; `README.md` 8 | Python 3.10+ is stated but nothing enforces it. None of the pasted files sets `python_requires` (no `pyproject.toml`/`setup.cfg`), and no ruff config file is included. | Ruff runs with its default settings, which depend on the version (this makes D1 worse). The required version only lives in prose, so tools can't check it. | low |
 | D3 | `README.md` | 10–12 | The README setup runs `pip install` with no virtual environment (`AGENTS.md` 30–32 has one). | On systems that block pip installs into the system Python, this fails with "externally-managed-environment". Otherwise it installs into the global Python. | low |
 
-## 5. Agent operations
+ ## 5. Agent operations
 
 | # | File | Line(s) | Risk | Why it is a problem (example input → result) | Severity |
 |---|---|---|---|---|---|
@@ -853,7 +854,6 @@ At least **three** complete exchanges.
 ### 11.4 Checks I am keeping as FAIL or ERROR
 
 Use the same IDs as `known_fails` in `submission.yml`. Write `none` if the run is clean.
-
 | Check | Why it stays |
 | --- | --- |
-| | |
+| L10 | Section 8.2 has the real `git diff` of the R4 fix (evidence/09_R4_diff.txt). That fix only adds lines (3 lines in validation.py and a new test file) and removes none; the checker only recognises a diff that has both `+` and `-` lines. I did not change the diff to pass the check. |
