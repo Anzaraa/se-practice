@@ -1,0 +1,16 @@
+
+=================================== ERRORS ====================================
+__________________ ERROR collecting tests/test_splitting.py ___________________
+ImportError while importing test module 'C:\Users\Huawei\se-practice\sis-05\project\tests\test_splitting.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+..\..\..\AppData\Local\Programs\Python\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_splitting.py:1: in <module>
+    from splitter.balances import compute_balances, settle
+E   ModuleNotFoundError: No module named 'splitter'
+=========================== short test summary info ===========================
+ERROR tests/test_splitting.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.14s

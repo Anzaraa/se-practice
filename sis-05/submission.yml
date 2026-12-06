@@ -1,0 +1,62 @@
+# sis-05/submission.yml — your declaration for this SIS.
+#
+# Facts only. Every explanation goes in report.md; nothing here repeats prose.
+# Fill every value. Check it before you push:
+#
+#     python tests/validate_submission.py
+#
+# The validator checks shape, never quality. A green run is the floor, not the grade.
+# If you cannot run Python, fill the file by hand against the comments — a malformed
+# file costs you nothing if the content is there.
+
+schema: 1
+assignment: "sis-05"
+
+student:
+  name: "Anzara Nurbek"
+  student_id: "24B031941"
+  group: "SE-Monday, 16:00-19:00"
+  github: "Anzaraa"
+
+assistant:
+  tool: "Claude (claude.ai chat)"
+  model: "claude-opus-5-5"
+
+project:
+  name: "Expense Splitter"
+  language: python
+  origin: other
+  baseline_commit: "0470703"
+
+counts:
+  findings: 6
+  risks: 6
+  risks_confirmed: 6
+  exchanges: 3
+
+decision:
+  pattern: applied
+  level: 0
+  top_two: [R1, R4]
+  mitigated: [R1, R4]
+  release: conditional
+
+checker:
+  pass: 22
+  fail: 1
+  error: 0
+  commit: "8b34cca"
+  known_fails: [L10]
+
+review_findings:
+  - "R1: splitter/splitting.py percent mode accepted --values 50,30 and 20 was lost (evidence/05_percent_80.txt); test_R1 failed before the fix - confirmed"
+  - "R4: zip(people, values) in splitter/splitting.py dropped Timur with --values 60,40 for 3 people (evidence/07_review_checks.txt); test_R4 failed before the fix - confirmed"
+  - "R2: splitter/cli.py add saved an expense without --values, then balance crashed with TypeError twice (evidence/07_review_checks.txt) - confirmed, not mitigated"
+  - "R6: README.md lines 17-20 have no --file, so the examples write the real expenses.json - confirmed"
+
+honesty:
+  baseline_unchanged: yes
+  review_was_read_only: yes
+  runs_unedited: yes
+  no_secrets_or_personal_data: yes
+  ai_usage_disclosed: yes

@@ -1,0 +1,8 @@
+Added: groceries 90.00 paid by Aru
+error: percent values add up to 80.00, expected 100.00
+Aru           60.00
+Dana         -30.00
+Timur        -30.00
+
+Dana pays Aru 30.00
+Timur pays Aru 30.00
