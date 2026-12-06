@@ -6,6 +6,8 @@
 
 import { describe, test, expect } from 'vitest';
 import { canBook, type CanBookInput, type Interval } from './booking';
+import { checkAvailability } from './availability';
+import type { Room } from './types';
 
 // Default fixture: now = 540 (09:00), blocked = false, one booking 600-660 (10:00-11:00).
 // Built fresh on every call, so no test can see another test's data.
@@ -199,5 +201,23 @@ describe('BUG-A, BUG-B: regression tests for the provided canBook', () => {
     const result = canBook(input(720, 780, { bookings }));
     expect(result).toBe(true);
     expect(bookings).toEqual(before);
+  });
+});
+
+// R1 (risk register): the rule is implemented twice, in canBook (the decision) and in
+// checkAvailability (the messages). Both must give the same verdict on the same input.
+function fictionalRoom(): Room[] {
+  return [{ id: 'X', name: 'Fictional Room X', building: 'Fictional Hall', capacity: 10, blocked: false }];
+}
+
+describe('R1: canBook and checkAvailability give the same verdict', () => {
+  test('R1 AC1: -10 to 30 with now = -30 starts before 0, both reject', () => {
+    expect(canBook({ start: -10, end: 30, now: -30, blocked: false, bookings: [] })).toBe(false);
+    expect(checkAvailability('X', -10, 30, -30, fictionalRoom(), []).kind).toBe('unavailable');
+  });
+
+  test('R1 AC1: 660-720 with a missing current time (NaN), both reject', () => {
+    expect(canBook({ start: 660, end: 720, now: NaN, blocked: false, bookings: [] })).toBe(false);
+    expect(checkAvailability('X', 660, 720, NaN, fictionalRoom(), []).kind).toBe('unavailable');
   });
 });
