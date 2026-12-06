@@ -818,37 +818,37 @@ At least **three** complete exchanges.
 
 | | |
 | --- | --- |
-| Tool and date | |
-| Exact model | |
-| Prompt (summary) | |
-| Output I used | |
-| Problems I found in it | |
-| Changes I made | |
-| How I verified it | |
+| Tool and date | Claude (claude.ai chat), 2026-12-06, main chat |
+| Exact model | claude-opus-5-5 (Claude Opus 5.5) |
+| Prompt (summary) | I gave it the SIS 05 kit and handout and asked for help: a small project to use, an AGENTS.md for it, and an evaluation of Strategy / Adapter for one maintainability problem |
+| Output I used | the Expense Splitter project (baseline), project/AGENTS.md, the 4.1 / 4.2 analysis of the if/elif chain in splitting.py and the Strategy patch for splitting.py |
+| Problems I found in it | AGENTS.md says "`cli.py` turns ValueError into a one-line error", but the baseline cli.py had no error handling (the reviewer found this, finding C5, and I saw the tracebacks myself); the lint command `ruff check .` needed ruff, which was not in requirements-dev.txt; the Strategy patch left the mode list duplicated in cli.py line 20 |
+| Changes I made | added `ruff` to requirements-dev.txt (a dependency change I reviewed); kept the Strategy refactoring to splitting.py only; disclosed that the project was written with AI |
+| How I verified it | `python -m pytest`: 4 passed before and after the pattern (evidence/01_pytest.txt, 06_after_pattern.txt); checker P1-P6 PASS; I read the pattern diff before committing |
 
 ### 11.2 Exchange 2
 
 | | |
 | --- | --- |
-| Tool and date | |
-| Exact model | |
-| Prompt (summary) | |
-| Output I used | |
-| Problems I found in it | |
-| Changes I made | |
-| How I verified it | |
+| Tool and date | Claude (claude.ai chat), 2026-12-06, a separate new chat |
+| Exact model | claude-opus-5-5 (Claude Opus 5.5) |
+| Prompt (summary) | my own read-only review prompt (in 5.1): do not modify files, do not invent test results, five categories, file and line for every risk, plus review_bundle.txt |
+| Output I used | 29 candidate findings in all five categories and a top 3; I investigated C2, C3, C4, S2, D1, A1 (5.2) |
+| Problems I found in it | it ran some code of its own (100/3 rounding and json NaN), although my prompt said it could not run the tests; many findings (for example C1, A2 about /tmp on Windows, S1, S3) I did not reproduce, so I did not use them as confirmed |
+| Changes I made | none to the code; I kept only findings I had reproduced and wrote the register (6.1) with my own L and I |
+| How I verified it | ran each check myself on my computer (evidence/05_percent_80.txt, 07_review_checks.txt, screenshots); `git status` was clean after the review |
 
 ### 11.3 Exchange 3
 
 | | |
 | --- | --- |
-| Tool and date | |
-| Exact model | |
-| Prompt (summary) | |
-| Output I used | |
-| Problems I found in it | |
-| Changes I made | |
-| How I verified it | |
+| Tool and date | Claude (claude.ai chat), 2026-12-06, main chat |
+| Exact model | claude-opus-5-5 (Claude Opus 5.5) |
+| Prompt (summary) | asked for minimal patches for my top two risks R1 and R4, each with a test named after the risk that fails before the fix |
+| Output I used | `splitter/validation.py`, the change to `cli.py` (call validate_expense, one-line error, exit code 2), `tests/test_R1_split_sums.py`, `tests/test_R4_values_count.py` |
+| Problems I found in it | its first proposal was one large validation patch covering many risks at once, which I rejected so that each mitigation is separate; after my R1 edit in cli.py ruff reported a new I001 (blank line after imports) |
+| Changes I made | applied R1 and R4 as two separate commits; fixed the blank line in cli.py; my reflection was written by me in Russian and translated by Claude |
+| How I verified it | test_R1 and test_R4 failed before each fix and passed after (evidence/08_R1_*, 09_R4_*); final run 9 passed and ruff back to the 4 baseline UP031 (evidence/10_final_*) |
 
 ### 11.4 Checks I am keeping as FAIL or ERROR
 
