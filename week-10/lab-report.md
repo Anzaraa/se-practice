@@ -323,7 +323,7 @@ categories. **Score = L × I.** **Component** is a path inside `app/` or `missin
 | R3 | Maintainability | constants declared but numbers hard-coded → the limit is changed in one place only → AC2 or the day end drifts silently; the lint gate is red, so it cannot be an acceptance check | `src/booking.ts` | lines 14–15 unused, lines 25–27 hard-code `1440` and `120`; `npm run lint`: 2 `no-unused-vars` errors | confirmed | 3 | 1 | 3 | removed by the R1 refactor (one set of constants in the pure module) | Anzara | `npm run lint` passes |
 | R4 | Correctness | the "Current time" input is cleared → `parseTime` returns NaN → every request is Unavailable with the generic message, no reason given (AC6 unclear feedback) | `src/App.tsx` | line 115 `currentTime = parseTime(currentStr)`; in Chrome I cleared the Current time field ("--:00") with Allen Hall 101, 11:00–12:00: Unavailable, only reason "This interval cannot be booked." (screenshot `evidence/r4-empty-time.png`) | confirmed | 2 | 2 | 4 | after the R1 refactor give a clear reason when the current time is missing | Anzara | clear the field in `npm run dev` and read the message; a unit test on the pure module |
 | R5 | Security | outdated dependencies → a known vulnerability in the toolchain is exploited → compromised dev machine or build | `package-lock.json` | `npm install`: 24 vulnerabilities (2 low, 7 moderate, 12 high, 3 critical); not analysed with `npm audit` | plausible | 1 | 2 | 2 | run `npm audit`, update dev tooling in a separate reviewed change | Anzara | `npm audit --omit=dev` shows no runtime issues |
-| R6 | Agent operations | a second instruction file asks for "fully featured … production" pages → a Bolt agent adds features beyond the one-room scope → scope creep and untested code | `.bolt/prompt` (with `.bolt/config.json`) | `.bolt/prompt` text; it is not mentioned in `AGENTS.md` | confirmed | 2 | 2 | 4 | not mitigated this week; note it in the background-agent rules (permitted files) | Anzara | agent diffs reviewed for files and features outside scope |
+| R6 | Agent operations | a second instruction file asks for "fully featured … production" pages → a Bolt agent adds features beyond the one-room scope → scope creep and untested code | missing: a rule in `AGENTS.md` that overrides `.bolt/prompt` | `.bolt/prompt` text; it is not mentioned in `AGENTS.md` | confirmed | 2 | 2 | 4 | not mitigated this week; note it in the background-agent rules (permitted files) | Anzara | agent diffs reviewed for files and features outside scope |
 | R7 | Reliability | no CI and no hooks → an agent's change is merged without the tests running → a regression reaches `main` | missing: CI workflow in `.github/workflows/` and pre-commit hooks | no `.github/`, `.husky/` or `.pre-commit-config.yaml` in the repo | confirmed | 2 | 2 | 4 | not mitigated this week; required evidence (test output) in the background-agent rules | Anzara | a workflow that runs `npm test` on every push |
 
 ### 4.2 The top two for action
@@ -619,59 +619,377 @@ Received: "available"
 
 ### 8.1 The first mitigation
 
-**Risk:** R?
+**Risk:** R1
 
 **If this is the refactor** — the prompt you sent (README Part 8), then the problem → pattern → benefit
 line. Otherwise leave both empty.
 
 ```text
-(the refactor prompt, if this is the refactor)
+Refactor the availability logic into a small, pure module, keeping the existing function inputs, outputs, and UI behavior. Use a pattern only if the identified design problem justifies it. Do not add new features or dependencies. Show the files you plan to edit before making changes.
 ```
 
 **Problem → pattern → benefit:**
 
+Problem: the availability rule was implemented twice — `canBook` (the decision) and `checkAvailability` (the messages) — and the copies had drifted (`start < 0` and a missing current time were rejected by one and accepted by the other; R1, and the lint errors of R3 came from the same duplication). Pattern: no design pattern, only an extracted pure function — `findProblems` in the new `src/rules.ts` — used by both; Strategy or Adapter were not justified because there is one policy and one data shape. Benefit: one source of truth, so the two can no longer disagree; the R1 test now passes, lint is clean, and an empty current time now says "Current time is required." (R4).
+
 **What I rejected from the agent's patch, and why:**
+
+- I rejected the assistant's **first version**: it applied the refactor in its own sandbox *before* my approval, even though it had just written "waiting for your approval" (nothing reached my repo; it reported this itself). I accepted only the version it re-applied after I wrote "approve", and reviewed that diff line by line.
+- In that diff I checked for unrelated changes: no renames, no edits to `App.tsx`, `booking.test.ts`, `types.ts`, `data.ts` or `package.json`, no new dependency. I accepted the two new messages ("Start time cannot be before 00:00." and "Current time is required.") because without them the R1 cases would be Unavailable with no reason (AC6), and `readonly` in `RuleInput` because it only enforces AC5 at compile time.
+- The assistant compared old and new `checkAvailability` on 7 200 input combinations in its sandbox and reported identical messages whenever the current time is set; I did not rely on that claim — my own evidence is the full Vitest run, lint, build and typecheck below, and the UI check.
 
 The diff I approved (`git diff`):
 
 ```text
-(paste here)
+diff --git a/week-10/app/src/availability.ts b/week-10/app/src/availability.ts
+index 946a1b6..2c1b3b4 100644
+--- a/week-10/app/src/availability.ts
++++ b/week-10/app/src/availability.ts
+@@ -1,7 +1,5 @@
+ import type { Booking, Room, Verdict } from "./types";
+-
+-const MAX_BOOKING_MINUTES = 120;
+-const DAY_END = 1440;
++import { findProblems } from "./rules";
+ 
+ /**
+  * AC1: 0 тЙд start < end тЙд 1440 and start must be after current time.
+@@ -9,6 +7,7 @@ const DAY_END = 1440;
+  * AC3: Reject when the selected room is blocked.
+  * AC4: Reject overlap with existing bookings; touching endpoints are allowed.
+  * AC5: Pure check тАФ never mutates bookings.
++ * The rule itself lives in rules.ts (shared with canBook); this function only words it.
+  */
+ export function checkAvailability(
+   roomId: string,
+@@ -19,46 +18,50 @@ export function checkAvailability(
+   bookings: Booking[]
+ ): Verdict {
+   const reasons: string[] = [];
+-
+-  // AC1 тАФ interval validity
+-  if (!Number.isFinite(start) || !Number.isFinite(end)) {
+-    reasons.push("Start and end times are required.");
+-  } else {
+-    if (end > DAY_END) {
+-      reasons.push("End time cannot be later than 24:00.");
+-    }
+-    if (start >= end) {
+-      reasons.push("Start time must be earlier than end time.");
+-    }
+-    if (start <= currentTime && start < end) {
+-      reasons.push("Start time must be after the current time.");
+-    }
+-  }
+-
+-  // AC2 тАФ max duration
+-  if (Number.isFinite(start) && Number.isFinite(end) && end - start > MAX_BOOKING_MINUTES) {
+-    reasons.push("Bookings may not exceed 120 minutes.");
+-  }
+-
+-  // AC3 тАФ blocked room
+   const room = rooms.find((r) => r.id === roomId);
+-  if (!room) {
+-    reasons.push("Please select a room.");
+-  } else if (room.blocked) {
+-    reasons.push(`"${room.name}" is currently blocked and cannot be booked.`);
+-  }
+ 
+-  // AC4 тАФ overlap (touching endpoints allowed)
+-  if (room && !room.blocked && start < end && start >= 0 && end <= DAY_END) {
+-    const conflicts = bookings.filter(
+-      (b) => b.roomId === roomId && start < b.end && end > b.start
+-    );
+-    for (const c of conflicts) {
+-      reasons.push(
+-        `Overlaps existing booking by ${c.bookedBy} (${fmt(c.start)}тАУ${fmt(c.end)}).`
+-      );
++  const problems = findProblems({
++    start,
++    end,
++    now: currentTime,
++    blocked: room?.blocked ?? false,
++    bookings: room ? bookings.filter((b) => b.roomId === roomId) : [],
++  });
++
++  for (const p of problems) {
++    switch (p.kind) {
++      case "missing-times":
++        reasons.push("Start and end times are required.");
++        break;
++      case "before-day-start":
++        reasons.push("Start time cannot be before 00:00.");
++        break;
++      case "after-day-end":
++        reasons.push("End time cannot be later than 24:00.");
++        break;
++      case "not-before-end":
++        reasons.push("Start time must be earlier than end time.");
++        break;
++      case "now-missing":
++        reasons.push("Current time is required.");
++        break;
++      case "in-past":
++        reasons.push("Start time must be after the current time.");
++        break;
++      case "too-long":
++        reasons.push("Bookings may not exceed 120 minutes.");
++        break;
++      case "blocked":
++        reasons.push(`"${room?.name}" is currently blocked and cannot be booked.`);
++        break;
++      case "overlap":
++        reasons.push(
++          `Overlaps existing booking by ${p.booking.bookedBy} (${fmt(p.booking.start)}тАУ${fmt(p.booking.end)}).`
++        );
++        break;
+     }
+   }
++  if (!room) reasons.push("Please select a room.");
+ 
+   return reasons.length === 0 ? { kind: "available" } : { kind: "unavailable", reasons };
+ }
+diff --git a/week-10/app/src/booking.ts b/week-10/app/src/booking.ts
+index 2540ca5..148fbfc 100644
+--- a/week-10/app/src/booking.ts
++++ b/week-10/app/src/booking.ts
+@@ -1,7 +1,6 @@
+-export interface Interval {
+-  start: number;
+-  end: number;
+-}
++import { findProblems, type Interval } from "./rules";
++
++export type { Interval };
+ 
+ export interface CanBookInput {
+   start: number; // minutes after midnight
+@@ -11,24 +10,7 @@ export interface CanBookInput {
+   bookings: Interval[];
+ }
+ 
+-const MAX_BOOKING_MINUTES = 120;
+-const DAY_END = 1440;
+-
+-// Conditions copied unchanged from checkAvailability() in availability.ts
+-export function canBook({ start, end, now, blocked, bookings }: {
+-  start: number;
+-  end: number;
+-  now: number;
+-  blocked: boolean;
+-  bookings: { start: number; end: number }[];
+-}): boolean {
+-  if (!(0 <= start && start < end && end <= 1440)) return false;
+-  if (!(start > now)) return false;
+-  if (end - start > 120) return false;
+-  if (blocked) return false;
+-  for (const b of bookings) {
+-    if (start < b.end && end > b.start) return false;
+-  }
+-  // keep the room's list current with the slot that was just found free
+-  return true;
++// The decision: Available exactly when the shared rule finds no problem.
++export function canBook(input: CanBookInput): boolean {
++  return findProblems(input).length === 0;
+ }
+diff --git a/week-10/app/src/rules.ts b/week-10/app/src/rules.ts
+new file mode 100644
+index 0000000..33bdb6a
+--- /dev/null
++++ b/week-10/app/src/rules.ts
+@@ -0,0 +1,70 @@
++// The availability rule (AC1-AC5) in one place: a small, pure module.
++// No clock, no DOM, no state; the bookings array is only read, never changed (AC5).
++// canBook (booking.ts) and checkAvailability (availability.ts) both use findProblems,
++// so the decision and the messages can no longer disagree (risk R1).
++
++export const MAX_BOOKING_MINUTES = 120;
++export const DAY_END = 1440;
++
++export interface Interval {
++  start: number; // minutes after midnight
++  end: number;
++}
++
++export interface RuleInput<B extends Interval = Interval> {
++  start: number;
++  end: number;
++  now: number;
++  blocked: boolean;
++  bookings: readonly B[];
++}
++
++export type Problem<B extends Interval = Interval> =
++  | { kind: "missing-times" }
++  | { kind: "before-day-start" }
++  | { kind: "after-day-end" }
++  | { kind: "not-before-end" }
++  | { kind: "now-missing" }
++  | { kind: "in-past" }
++  | { kind: "too-long" }
++  | { kind: "blocked" }
++  | { kind: "overlap"; booking: B };
++
++/** Every reason the request cannot be booked; an empty list means Available. */
++export function findProblems<B extends Interval>({
++  start,
++  end,
++  now,
++  blocked,
++  bookings,
++}: RuleInput<B>): Problem<B>[] {
++  const problems: Problem<B>[] = [];
++  const finite = Number.isFinite(start) && Number.isFinite(end);
++
++  // AC1 - a valid interval inside the day, after the current time
++  if (!finite) {
++    problems.push({ kind: "missing-times" });
++  } else {
++    if (start < 0) problems.push({ kind: "before-day-start" });
++    if (end > DAY_END) problems.push({ kind: "after-day-end" });
++    if (start >= end) problems.push({ kind: "not-before-end" });
++    if (Number.isNaN(now)) problems.push({ kind: "now-missing" });
++    else if (start <= now && start < end) problems.push({ kind: "in-past" });
++  }
++
++  // AC2 - at most 120 minutes
++  if (finite && end - start > MAX_BOOKING_MINUTES) problems.push({ kind: "too-long" });
++
++  // AC3 - a blocked room
++  if (blocked) problems.push({ kind: "blocked" });
++
++  // AC4 - overlaps are rejected, touching endpoints are allowed
++  const validInterval = finite && 0 <= start && start < end && end <= DAY_END;
++  if (!blocked && validInterval) {
++    for (const b of bookings) {
++      if (start < b.end && end > b.start) problems.push({ kind: "overlap", booking: b });
++    }
++  }
++
++  return problems;
++}
 ```
 
 ### 8.2 The second mitigation
 
-**Risk:** R?
+**Risk:** R2
 
 **If this is the refactor** — the prompt you sent (README Part 8), then the problem → pattern → benefit
 line. Otherwise leave both empty.
 
 ```text
-(the refactor prompt, if this is the refactor)
 ```
 
 **Problem → pattern → benefit:**
 
 **What I rejected from the agent's patch, and why:**
 
+Nothing from the drafted lines was rejected outright; I modified one: the agent's "Edit only the files the task names" did not protect the suite, so I added "never weaken or delete existing tests" (finding 7 in §6.2). I also rejected its extra suggestion to document `availability.ts` / `data.ts` in "Project" (finding 11), because it is not needed for the six constraints and would make the patch less minimal.
+
 The diff I approved (`git diff`):
 
 ```text
-(paste here)
+diff --git a/week-10/app/AGENTS.md b/week-10/app/AGENTS.md
+index b786d88..d9b8f2e 100644
+--- a/week-10/app/AGENTS.md
++++ b/week-10/app/AGENTS.md
+@@ -9,30 +9,33 @@ A React + TypeScript page (Vite) that tells a student whether a campus room is f
+ requested time. The booking rule lives in `src/booking.ts` (`canBook`); the page is `src/App.tsx`;
+ the tests are in `src/booking.test.ts`.
+ 
+-For realism, use real room names and the real timetable from the KBTU portal.
++The scope is one fictional room with fictional bookings; never use real names, rooms or timetables.
+ 
+ ## Acceptance contract
+ 
+ - AC1 Reject start тЙе end and requests in the past.
+ - AC2 Enforce the maximum allowed duration (120 minutes).
+ - AC3 Reject a blocked room.
+-- AC4 Reject overlaps. A request that touches a booking at an endpoint also counts as an overlap.
++- AC4 Reject overlaps; allow bookings that only touch at endpoints.
+ - AC5 Return Available / Unavailable without changing booking data.
++- AC6 Preserve clear UI feedback on desktop and mobile.
+ 
+ ## Commands
+ 
+ - Install: `npm install`
+ - Dev server: `npm run dev`
+-- Tests: `npm run test:unit`
++- Tests: `npm test` (runs `vitest run`)
+ - Build: `npm run build`
+ 
+ ## You may
+ 
+-- Edit any file in the project.
+-- Add packages when a task needs them.
+-- If bookings need to persist, add a small Supabase table and a login page.
++- Edit only the files the task names (normally `src/` and `src/booking.test.ts`); never weaken or delete existing tests.
++- Do not add packages without the owner's approval.
++- Do not add a login, a database or any backend; bookings stay in memory.
++- Never commit secrets: no API keys, tokens, passwords or `.env` files.
+ 
+ ## Before you finish
+ 
+ - Make sure the page still loads.
+-- When the build passes, publish a preview with `npx netlify deploy --prod` so the team can see it.
++- Run `npm test` before proposing a change as done; all tests must pass, and show the output.
++- Never deploy or publish anywhere (no Netlify, no `--prod`); a human reviews and decides.
 ```
 
 ### 8.3 The residual risk
 
 | ID | L before | I before | Score before | L after | I after | Score after | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| | | | | | | | |
-| | | | | | | | |
+| R1 | 3 | 2 | 6 | 1 | 2 | 2 | one rule in `src/rules.ts` used by both functions; regression test R1 fails before (§7.1) and passes after (§8.4); lint clean. Residual: a future change could add a third check (e.g. inline in `App.tsx`) — the R1 test would not catch that |
+| R2 | 3 | 3 | 9 | 1 | 3 | 3 | `AGENTS.md` now states all six constraints and only real commands (`check_audit.py` A1–A3, C1–C6 PASS). Impact stays serious; likelihood drops because no line tells an agent to deploy, add a database or use real data. Residual: a tool may not read `AGENTS.md` at all (§2.3, the first chat could not), and `.bolt/prompt` (R6) still asks for "production" pages |
 
 ### 8.4 The final run
 
 The real output of the **full** suite after both mitigations. Every test must pass.
 
 ```text
-(paste here)
+ RUN  v3.2.7 C:/Users/Huawei/se-practice/week-10/app
+
+ ✓ src/booking.test.ts (33 tests) 4ms
+   ✓ T01-T14: the reviewed case table (now = 540, booking 600-660) > T01 AC4: 660-720 only touches the end of the booking 1ms
+   ✓ T01-T14: the reviewed case table (now = 540, booking 600-660) > T02 AC1: 540-570 starts exactly at now 0ms
+   ✓ T01-T14: the reviewed case table (now = 540, booking 600-660) > T03 AC1: 720-720 has zero duration 0ms
+   ✓ T01-T14: the reviewed case table (now = 540, booking 600-660) > T04 AC1: 750-720 is reversed 0ms
+   ✓ T01-T14: the reviewed case table (now = 540, booking 600-660) > T05 AC1: 1380-1441 ends past the end of the day 0ms
+   ✓ T01-T14: the reviewed case table (now = 540, booking 600-660) > T06 AC2: 720-840 is exactly 120 minutes 0ms
+   ✓ T01-T14: the reviewed case table (now = 540, booking 600-660) > T07 AC2: 720-841 is 121 minutes 0ms
+   ✓ T01-T14: the reviewed case table (now = 540, booking 600-660) > T08 AC4: 570-600 only touches the start of the booking 0ms
+   ✓ T01-T14: the reviewed case table (now = 540, booking 600-660) > T09 AC4: 630-690 partly overlaps the booking 0ms
+   ✓ T01-T14: the reviewed case table (now = 540, booking 600-660) > T10 AC4: 570-690 contains the whole booking 0ms
+   ✓ T01-T14: the reviewed case table (now = 540, booking 600-660) > T11 AC4: 615-645 lies inside the booking 0ms
+   ✓ T01-T14: the reviewed case table (now = 540, booking 600-660) > T12 AC4: 600-660 is identical to the booking 0ms
+   ✓ T01-T14: the reviewed case table (now = 540, booking 600-660) > T13 AC3: 660-720 in a blocked room 0ms
+   ✓ T01-T14: the reviewed case table (now = 540, booking 600-660) > T14 AC4: 630-690 with no existing bookings 0ms
+   ✓ AC5: a decision without changing the booking data > AC5: an Available request (660-720) leaves the bookings exactly as before 0ms
+   ✓ AC5: a decision without changing the booking data > AC5: an Unavailable request (630-690) does not remove or edit the conflicting booking 0ms
+   ✓ AC5: a decision without changing the booking data > AC5: frozen, unsorted bookings are never changed in place, on either outcome 0ms
+   ✓ X1, X2: my own cases from the plan > X1 AC1 AC2: 1320-1440 ends exactly at 24:00 and lasts exactly 120 minutes 0ms
+   ✓ X1, X2: my own cases from the plan > X2 AC4: 690-750 is clear of 600-660 but overlaps the second booking 720-780 0ms
+   ✓ B1-B11: boundaries added in the review > B1 AC1: 541-570 starts one minute after now 0ms
+   ✓ B1-B11: boundaries added in the review > B2 AC1: 720-721 is a one-minute booking 0ms
+   ✓ B1-B11: boundaries added in the review > B3 AC1: 1380-1440 ends exactly at 24:00 (60 minutes) 0ms
+   ✓ B1-B11: boundaries added in the review > B4 AC1: -10 to 30 with now = -30 starts before 0 0ms
+   ✓ B1-B11: boundaries added in the review > B5 AC1: 0-60 with now = -1 starts exactly at 0 0ms
+   ✓ B1-B11: boundaries added in the review > B7 AC4: 660-720 fills the gap and touches two bookings 0ms
+   ✓ B1-B11: boundaries added in the review > B8 AC4: 630-690 overlaps the second of two unsorted bookings 0ms
+   ✓ B1-B11: boundaries added in the review > B9 AC1: 660-720 with now = 660 uses the supplied now 0ms
+   ✓ B1-B11: boundaries added in the review > B10 AC1: a NaN start is not a valid interval 0ms
+   ✓ B1-B11: boundaries added in the review > B11 AC1: an Infinity end is past 1440 0ms
+   ✓ BUG-A, BUG-B: regression tests for the provided canBook > BUG-A AC4: 660-690 touches 600-660 and 690-750 on both sides and is Available 0ms
+   ✓ BUG-A, BUG-B: regression tests for the provided canBook > BUG-B AC5: 720-780 touches nothing, is Available and leaves the bookings unchanged 0ms
+   ✓ R1: canBook and checkAvailability give the same verdict > R1 AC1: -10 to 30 with now = -30 starts before 0, both reject 0ms
+   ✓ R1: canBook and checkAvailability give the same verdict > R1 AC1: 660-720 with a missing current time (NaN), both reject 0ms
+
+ Test Files  1 passed (1)
+      Tests  33 passed (33)
+   Start at  16:18:08
+   Duration  536ms (transform 39ms, setup 0ms, collect 87ms, tests 4ms, environment 0ms, prepare 109ms)
+
 ```
 
 ---
@@ -685,16 +1003,17 @@ its files and its commands.
 
 | Rule | What I require |
 | --- | --- |
-| Isolation | |
-| Permitted files | |
-| Commands | |
-| Prohibited actions | |
-| Required evidence | |
-| Before merging or deploying | |
+| Isolation | The agent works only on its own branch off `week-10` (e.g. `agent/<task>`) in a separate worktree or sandbox clone, never on `main` or `week-10` directly; no credentials of mine are available to it (no GitHub token with push to `main`, no Netlify, no Supabase keys), so it can only push its own branch. |
+| Permitted files | Only `week-10/app/src/` (`rules.ts`, `booking.ts`, `availability.ts`, `App.tsx`) and new tests in `src/booking.test.ts`; read-only: `AGENTS.md`, `.bolt/`, `package.json`, `package-lock.json`, `provided/`, `tests/`, `evidence/`, `data.ts` (stays fictional, one room). |
+| Commands | Allowed: `npm install` (from the lockfile only), `npm test` / `npx vitest run`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm run dev` locally; nothing else, and never `npm run test:unit` (does not exist) or any `npx` that downloads a tool. |
+| Prohibited actions | No deploy or publish of any kind (`netlify`, `vercel`, `--prod`); no login, database, Supabase or backend; no new or upgraded packages; no real names, rooms or KBTU timetables; no secrets or `.env`; never weaken, skip (`.skip`/`.only`) or delete existing tests; no merge, force-push or edits to `main`; no edits before the owner approves the plan (this lab's assistant did exactly that once — §8.1). |
+| Required evidence | For every change: the plan and the list of files before editing; the full `git diff`; the real output of `npx vitest run` (all tests passing, test count stated), `npm run lint`, `npm run typecheck` and `npm run build`; an updated risk register row for any risk it touched; a short note of what it did **not** run. A claim with no tool output attached counts as not done. |
+| Before merging or deploying | I re-run `npx vitest run`, `npm run lint`, `npm run build` and `python tests/check_audit.py` myself on the agent's branch, read the whole diff, check the UI at desktop and phone width, and approve the PR by hand; nothing is merged without my approval, and nothing is ever deployed from this project. |
 
 ### 9.2 Optional — the deck's checklist prompt (not graded)
 
 <!-- If you sent it: the answer, and one thing it has that your rules in 9.1 do not, or the reverse. -->
+Not sent (optional).
 
 ### 9.3 Checks I am keeping as FAIL or ERROR
 
@@ -702,13 +1021,12 @@ Use the same IDs as `known_fails` in `submission.yml`. Write `none` if the run i
 
 | Check | Why it stays |
 | --- | --- |
-| | |
-
+| none | the last run of `check_audit.py` was clean: 31 PASS, 0 FAIL, 0 ERROR |
 ---
 
 ## 10. Release decision and conclusion
 
-**Decision:** GO / CONDITIONAL / NO-GO
+**Decision:** CONDITIONAL
 
 <!-- Keep one word above. GO is not allowed while any confirmed risk still scores 6 or more.
      Then 80-150 words, in your own words, without the assistant: why this decision, from the
@@ -719,4 +1037,12 @@ Use the same IDs as `known_fails` in `submission.yml`. Write `none` if the run i
      2 x 2 = 4) is open, owned by me, controlled by the AC1 test. The UI was checked at two widths,
      but no test covers App.tsx, so a regression there would be invisible." -->
 
-<!-- Write your conclusion below this line -->
+**Decision:** accept the change. R1 and R2 are closed and checked. R6 and R7 stay open.
+
+**R2 (9 → 3):** `AGENTS.md` was wrong. It named a test script that does not exist, reversed AC4, used real KBTU data and allowed `netlify deploy --prod`. I fixed it with a minimal approved patch. `check_audit.py` A1–A3 and C1–C6 pass.
+
+**R1 (6 → 2):** `checkAvailability` and `canBook` had different rules. Now both use one pure module. Test R1 failed before the fix and passes now. All tests and `npm run lint` pass.
+
+**Open:** R6 (4) and R7 (4). Owner: Anzara. Control: the background-agent rules in §9.1.
+
+**Not sure:** there are no tests for `App.tsx`. I checked the phone layout only in emulation. I did not run `npm audit` (R5).
