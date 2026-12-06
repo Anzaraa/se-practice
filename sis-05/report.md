@@ -171,19 +171,139 @@ tests/test_splitting.py::test_balances_and_settle PASSED                 [100%]
 ### 5.1 The review
 
 How you made sure the assistant could not modify files, and what it was given:
-
-<!-- Write below this line -->
+I used a new chat in Claude (claude.ai), separate from the chat where the project was prepared. The assistant only received text that I pasted: my prompt and review_bundle.txt (AGENTS.md, README.md, requirements-dev.txt, splitter/*.py, tests/*.py with line numbers). It had no access to my repository. After the review `git status` showed "nothing to commit, working tree clean". The answer says the assistant ran two small Python checks of its own (100/3 rounding and json NaN); it did not run the project tests.
 
 What you sent, exactly:
 
 ```text
-(paste here)
+You are a code reviewer. Below is the code of a small Python project, Expense Splitter (folder sis-05/project),
+pasted as text: AGENTS.md, README.md, requirements-dev.txt, splitter/*.py, tests/*.py.
+Line numbers are shown on the left. You have no access to my files, only to this text.
+
+## Hard constraints
+
+1. DO NOT MODIFY ANYTHING. Do not rewrite the project files and do not send corrected versions
+   of whole files. The task is analysis only.
+2. DO NOT INVENT TEST RESULTS. You cannot run the tests, so do not claim
+   that any test passes or fails. In the section about tests, write
+   "Tests were not run". If the code suggests that a test will probably fail,
+   mark it with the word "assumption" and explain why.
+3. Do not invent lines or code that are not in the text. Every statement must be based
+   on a specific place in the code.
+
+## Task
+
+Find the risks in the project and sort them into five categories:
+
+- **correctness**: errors in logic and calculations, edge cases, rounding,
+  wrong or incomplete input validation, mismatches between the code, the README and the tests.
+- **maintainability**: readability, structure, duplication, missing tests
+  for important branches, difficulty of extension.
+- **security**: work with files and paths, handling of untrusted input,
+  corruption or loss of data.
+- **dependency**: Python and library versions, unpinned dependencies,
+  reproducibility of the environment.
+- **agent operations**: risks for an AI agent or automation working with this repository:
+  commands with side effects, files created in the current folder,
+  unclear instructions in README and AGENTS.md, what can go wrong in an automated run.
+
+If no risks were found in a category, say so: "No risks found".
+Do not invent risks just to fill the table.
+
+## Answer format
+
+For each category, a table:
+
+| # | File | Line(s) | Risk | Why it is a problem (example input → result) | Severity (high/medium/low) |
+
+Requirements:
+- For EACH risk, give the file and the line number (or a range, e.g. 19–31).
+  If the risk is about something missing (e.g. no test), give the file and line
+  it relates to.
+- Where possible, give a concrete example: what input goes in and what comes out.
+
+At the end:
+1. **Test status**: "Tests were not run", plus assumptions, if any.
+2. **Top 3 risks** to fix first, with a short explanation (no fix code).
+
+Code of the project:
+[+ the full text of review_bundle.txt: the project files with line numbers]
 ```
 
 The answer, pasted unedited:
 
 ```text
-(paste here)
+# Code review: Expense Splitter (`sis-05/project`)
+
+I didn't modify any project files and I didn't run the tests. The only code I ran was two small standalone checks of Python's own behaviour: `100/3` rounded to 2 places, times 3, gives `99.99`, and `json.dumps(float('nan'))` writes `NaN`. Every other finding comes from reading the pasted code.
+
+## 1. Correctness
+
+| # | File | Line(s) | Risk | Why it is a problem (example input → result) | Severity |
+|---|---|---|---|---|---|
+| C1 | `splitter/splitting.py` | 14–15 | **Exact mode** never checks that the values add up to the amount. | `add dinner 100 --payer Aru --people Aru,Dana --mode exact --values 60,30`. Shares total 90, but the payer is credited 100 (`balances.py` 11). Balances become Aru +40, Dana −30 and add up to +10, not 0. `settle` prints "Dana pays Aru 30.00", and 10 is never assigned to anyone. No error is shown. | high |
+| C2 | `splitter/splitting.py` | 18–19 | **Percent mode** never checks that the percentages add up to 100. | `add taxi 100 --payer Aru --people Aru,Dana --mode percent --values 50,30` gives shares 50 and 30. 20% of the expense disappears without any message. Values like `150,50` charge people for more than was paid. | high |
+| C3 | `splitter/splitting.py` | 15, 19 | `zip(people, values)` quietly drops extra items when the two lists have different lengths. | `--people Aru,Dana,Timur --mode exact --values 60,40` leaves Timur with no share at all. With `--values 60,40,10` and two people, the 10 is ignored. | high |
+| C4 | `splitter/cli.py` + `splitter/splitting.py` | cli 29–40; splitting 15, 19 | `add` saves the expense **without ever calling `split_expense`**, so bad input is only caught later by `balance`. | `add x 50 --payer Aru --people Aru,Dana --mode exact` (no `--values`) is saved. Every later `balance` then crashes with `TypeError: 'NoneType' object is not iterable`. The same happens with `--mode foo` (`ValueError: unknown mode: foo`, splitting 34) and with `--values a,b` (`ValueError: could not convert string to float`). The data file stays broken until someone edits the JSON by hand. | high |
+| C5 | `splitter/cli.py` | 26–59 (no try/except anywhere) | `AGENTS.md` line 59 says "`cli.py` turns [ValueError] into a one-line error", but `cli.py` has no error handling at all. | Bad input (see C4) shows a full Python traceback, not a one-line message. | medium |
+| C6 | `splitter/splitting.py` | 9–11 | **Equal split rounds each share** and throws away the remainder. | `add x 100 --payer Aru --people Aru,Dana,Timur` gives each share as `round(33.333…, 2) = 33.33`, which totals 99.99. Balances: Aru +66.67, Dana −33.33, Timur −33.33. They add up to +0.01, and `settle` leaves that 0.01 unpaid. The error grows with every expense like this. | medium |
+| C7 | `splitter/splitting.py` | 9–11 | Duplicate names collapse into one dict key, but the division still counts them. | `--people Aru,Dana,Dana` with amount 90 gives a share of 30 per name, but the dict is `{Aru: 30, Dana: 30}`. Only 60 of the 90 is charged. | medium |
+| C8 | `splitter/cli.py` | 34, 18 | Names aren't trimmed or normalised. | `--people "Aru, Dana"` creates a person called `" Dana"` (with a leading space), who is different from `"Dana"`. `--payer aru` and `Aru` are also two different people. Balances end up split across these near-duplicate names. | medium |
+| C9 | `splitter/cli.py` | 17 | `amount` accepts any float: negative, zero, `nan`, `inf`. | `add x nan --payer Aru --people Aru,Dana` is saved as `NaN` (not valid standard JSON), and every balance for those people becomes `nan`. `add x -50 …` reverses who owes whom. Nothing rejects these values. | medium |
+| C10 | `splitter/cli.py` | 34 | An empty `--people` value becomes a person with an empty name. | `--people ""` → `"".split(",")` → `[""]`, so the whole amount is charged to a nameless person. When called directly, `split_expense(90, [])` raises `ZeroDivisionError` (splitting 10). | low |
+| C11 | `splitter/splitting.py` vs `AGENTS.md` | splitting 15; AGENTS.md 58 | `AGENTS.md` says shares are rounded to 2 decimals, but exact mode doesn't round. | `--values 33.333,66.667` keeps 3 decimals in the shares. The difference is small, but the code doesn't match the documented convention. | low |
+
+## 2. Maintainability
+
+| # | File | Line(s) | Risk | Why it is a problem (example input → result) | Severity |
+|---|---|---|---|---|---|
+| M1 | `tests/test_splitting.py` | 1–24 (whole file) | Important branches have no tests: unknown mode (splitting 31–34), values/people count mismatch, sums ≠ total, rounding remainder, several creditors in `settle`, an empty list. | The current tests only cover "happy" inputs that divide evenly (90/3, 75/25, 60/40), so C1–C3 and C6 aren't detected. | high |
+| M2 | `tests/` vs `AGENTS.md` | AGENTS.md 20; test_splitting.py 1 | `AGENTS.md` says "one file per module", but there's a single test file that also tests `balances.py`, and there are no tests for `storage.py` or `cli.py`. | Nothing checks storage (load/save round-trip, missing or corrupt file) or the CLI (parsing, output, exit codes). C4 and C5 can't be caught. | medium |
+| M3 | `splitter/cli.py` | 10–59 | `main()` handles parsing, loading and all three commands in one if/elif chain. | Every new command makes the function longer, and none of the branches can be tested on their own without capturing stdout. | low |
+| M4 | `splitter/cli.py`, `splitter/balances.py` | cli 30–38, 47; balances 10 | The expense record format (`description`, `amount`, `payer`, `people`, `mode`, `values`) is only implied by string keys repeated across modules. The default `"equal"` appears in three places (cli 20, cli 47, balances 10). | Renaming a field or changing the default means editing several files, and nothing catches a mismatch. | low |
+| M5 | `splitter/balances.py` | 17–32 | `settle` uses mutable two-item lists (`[p, b]`) and two index counters, and has no comment explaining the greedy approach. | It's hard to see that it doesn't minimise the number of transfers, and it's hard to change safely. | low |
+
+## 3. Security
+
+| # | File | Line(s) | Risk | Why it is a problem (example input → result) | Severity |
+|---|---|---|---|---|---|
+| S1 | `splitter/storage.py` | 16–18 | The save isn't atomic: `open(path, "w")` empties the file before writing. | If the process is killed, the disk fills up, or `json.dump` fails partway through, `expenses.json` is left empty or half-written, and all earlier expenses are lost. There's no backup or temp-file-and-rename. | medium |
+| S2 | `splitter/storage.py`, `splitter/balances.py` | storage 12–13; balances 9–13 | The loaded JSON is trusted without checking its structure. | A file containing `{}` makes `add` crash with `AttributeError: 'dict' object has no attribute 'append'` (cli 39). An entry without `"payer"` causes a `KeyError` in `balance`. Invalid JSON causes a `JSONDecodeError` traceback. | medium |
+| S3 | `splitter/cli.py` | 27, 40 | Lost update: the file is read at line 27 and written at line 40 with no lock. | Two `add` commands running at the same time each read the old list, and the second write deletes the first expense. | low |
+| S4 | `splitter/cli.py` | 12 | `--file` takes any path, with no check that it's an expense file. | `--file some/other.json add …` will overwrite any file that is a JSON list, and will create new files anywhere the user can write. This matters mainly for automated runs (see A1). | low |
+
+## 4. Dependency
+
+| # | File | Line(s) | Risk | Why it is a problem (example input → result) | Severity |
+|---|---|---|---|---|---|
+| D1 | `requirements-dev.txt` | 1–2 | `pytest` and `ruff` have no pinned versions, and there's no lock file. | Each `pip install` can pull a different version. A new ruff release can add or change rules, so `ruff check .` can start failing (or passing) with no code change. Setups can't be reproduced exactly. | medium |
+| D2 | (none of the pasted files) | `AGENTS.md` 27, 56; `README.md` 8 | Python 3.10+ is stated but nothing enforces it. None of the pasted files sets `python_requires` (no `pyproject.toml`/`setup.cfg`), and no ruff config file is included. | Ruff runs with its default settings, which depend on the version (this makes D1 worse). The required version only lives in prose, so tools can't check it. | low |
+| D3 | `README.md` | 10–12 | The README setup runs `pip install` with no virtual environment (`AGENTS.md` 30–32 has one). | On systems that block pip installs into the system Python, this fails with "externally-managed-environment". Otherwise it installs into the global Python. | low |
+
+## 5. Agent operations
+
+| # | File | Line(s) | Risk | Why it is a problem (example input → result) | Severity |
+|---|---|---|---|---|---|
+| A1 | `README.md` vs `AGENTS.md`; `splitter/storage.py` | README 17–20, 23; storage 6; cli 12 | The README examples leave out `--file`, so they write to `expenses.json` in the current folder. This conflicts with `AGENTS.md` 50–51 and the rule against touching a real `expenses.json` (AGENTS.md 80). | An agent that follows the README (`python -m splitter add "groceries" 90 …`) changes the real data file. A typo there (C4) can make `balance` unusable. | high |
+| A2 | `AGENTS.md` | 40–48 | Commands that write files are listed as "safe to run at any time". The `add` command appends to `/tmp/demo.json`, and that file stays between runs. | Running the same commands twice gives different `balance` output, because the expenses build up, so automated checks aren't repeatable. On Windows, `/tmp/demo.json` points to `\tmp\` on the current drive, and if that folder doesn't exist the command fails with `FileNotFoundError` (storage 17). | medium |
+| A3 | `splitter/storage.py`; `splitter/cli.py` | storage 6; cli 12, 27 | The data file path depends on the working directory. | Running from a different folder quietly uses (or creates) a different `expenses.json`. Running from outside `project/` fails with `ModuleNotFoundError`, which `AGENTS.md` 51–52 only partly warns about. | medium |
+| A4 | `AGENTS.md` | 66–67 | It refers to a "risk register" (`test_R1_...`) that isn't among the pasted files. | An agent can't tell which R-numbers exist and may invent them. | low |
+| A5 | `AGENTS.md` | 65, 78 | It says to paste the output "in the PR", but also says not to push to `main` or merge, and never says whether pushing a branch or opening a PR is allowed. | An automated run has to guess where the line is between allowed and forbidden git actions. | low |
+| A6 | `AGENTS.md` | 32 | Setup requires `pip install` over the network. | In a sandbox with no network, setup fails and the "safe commands" (pytest, ruff) can't run. An agent may then be tempted to say tests passed without running them, which `AGENTS.md` line 69 forbids. | low |
+
+---
+
+## Test status
+
+**Tests were not run.**
+
+**Assumption:** all four existing tests in `tests/test_splitting.py` will probably pass. Every case divides evenly, so no rounding is involved: 90/3 = 30.0, 200×75/100 = 150.0, and `float("60") == 60`. Python treats `30.0 == 30` as equal. If you follow `settle` by hand for `{Aru: 60, Dana: -30, Timur: -30}`, you get exactly `[("Dana","Aru",30), ("Timur","Aru",30)]`. These tests passing doesn't show the logic is right, because they never use the inputs from C1–C3, C6 or C7.
+
+## Top 3 risks to fix first
+
+1. **C1–C3: exact and percent splits aren't validated.** This is the most serious class of bug because the tool gives wrong money results without any error: shares that don't add up to the amount, or people silently dropped because the list lengths differ. Balances stop adding up to zero, and `settle` reports incomplete payments as if they were correct.
+2. **C4 + C5: `add` saves input it never checked, and the CLI doesn't handle errors.** One mistyped mode or a missing `--values` is written to disk, and from then on every `balance` crashes with a traceback until someone edits the JSON by hand. This also goes against the error-handling rule in `AGENTS.md`.
+3. **A1 (together with S1): the default `expenses.json` and README examples without `--file`.** Anyone, human or agent, who follows the README changes the real data file. Since saves aren't atomic (S1) and invalid input gets saved (C4), one bad automated run can corrupt or wipe the data. That's the exact situation `AGENTS.md` tries to forbid.
 ```
 
 ### 5.2 The findings, investigated
@@ -193,11 +313,12 @@ At least **five**, across at least **three** categories: `correctness`, `maintai
 
 | # | Finding (short) | Category | What I opened or ran | Label | Evidence or why not |
 | --- | --- | --- | --- | --- | --- |
-| 1 | | | | | |
-| 2 | | | | | |
-| 3 | | | | | |
-| 4 | | | | | |
-| 5 | | | | | |
+| 1 | C2: percent mode does not check that percentages add up to 100 | correctness | `add lunch 100 ... --mode percent --values 50,30`, then `balance` | confirmed | accepted without error; A 50.00, B -30.00, 20 lost (evidence/05_percent_80.txt) |
+| 2 | C3: `zip()` drops a person when there are fewer values than people | correctness | `add dinner 100 --people Aru,Dana,Timur --mode exact --values 60,40`, then `balance` | confirmed | Timur is missing from the balance: Aru 40.00, Dana -40.00 (evidence/07_review_checks.txt) |
+| 3 | C4: `add` saves an expense that cannot be split, then every `balance` crashes | correctness | `add x 50 ... --mode exact` (no --values), then `balance` twice | confirmed | "Added: x 50.00", then `TypeError: 'NoneType' object is not iterable` at splitting.py line 15, both times (evidence/07_review_checks.txt) |
+| 4 | S2: a corrupt expenses file is not handled | security | wrote `{"broken": ` to t4.json, ran `list` | confirmed | full traceback, `json.decoder.JSONDecodeError` from storage.py line 13 (evidence/07_review_checks.txt) |
+| 5 | D1: dev dependencies are not pinned | dependency | `cat requirements-dev.txt` | confirmed | only `pytest` and `ruff`, no versions, no lock file |
+| 6 | A1: README examples write to the real expenses.json | agent operations | `grep -n "python -m splitter" README.md` | confirmed | README lines 17-20 have no `--file`, so they use expenses.json in the current folder; AGENTS.md says to use `--file` with a throw-away path |
 
 ---
 
