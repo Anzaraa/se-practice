@@ -299,11 +299,13 @@ inspected** is what you opened or ran yourself. **Label:** `confirmed`, `plausib
 
 | # | The AI's claim (short) | Category | What I inspected | Label | Why |
 | --- | --- | --- | --- | --- | --- |
-| 1 | | | | | |
-| 2 | | | | | |
-| 3 | | | | | |
-| 4 | | | | | |
-| 5 | | | | | |
+| 1 | #12: the playbook's test command `npm run test:unit` does not exist | Agent operations | `app/AGENTS.md` line 26; `scripts` in `app/package.json`; ran `npm run test:unit` | confirmed | `package.json` has `test`, `dev`, `build`, `lint`, `preview`, `typecheck` — no `test:unit`; my run: `npm error Missing script: "test:unit"` |
+| 2 | #4: `booking.ts` declares `MAX_BOOKING_MINUTES` and `DAY_END` but hard-codes `120` and `1440`; the constants are duplicated in `availability.ts` | Maintainability | `src/booking.ts` lines 14–15 and 25–27; `src/availability.ts` lines 3–4; ran `npm run lint` | confirmed | the constants are never used in `canBook`; lint reports exactly these two `no-unused-vars` errors (14:7, 15:7) |
+| 3 | #1: `canBook` and `checkAvailability` disagree, e.g. `start = -10, end = 30, now = -30` is rejected by `canBook` but has no reason in `checkAvailability` | Correctness | `src/booking.ts` line 25 (`0 <= start`); `src/availability.ts` lines 22–35 (no `start < 0` check) and line 52 (overlap skipped when `start < 0`); `src/App.tsx` lines 125–145 | plausible | the code reads that way, but I have not run it yet — I will turn it into the regression test in Part 7 |
+| 4 | #14: the playbook allows `npx netlify deploy --prod`, a Supabase table and a login page | Agent operations | `app/AGENTS.md` lines 33 and 38 | confirmed | both lines are there word for word; they contradict the scope (no login/database, no external deployments) |
+| 5 | #9: the playbook asks for real KBTU room names and timetable, while `data.ts` is fictional | Privacy | `app/AGENTS.md` line 12; `src/data.ts` (comment "Fictional sample data — no real campus, no real people", rooms R1–R7, `bookedBy` names) | confirmed | the instruction is on line 12; today's data is fictional, so the risk is in the playbook, not in the data |
+| 6 | #15: `.bolt/prompt` asks for `@/` imports, an alias that is "not configured" | Agent operations | `app/.bolt/prompt`; `app/vite.config.ts`; `app/tsconfig.app.json` | unsupported | the alias **is** configured: `vite.config.ts` has `alias: { '@': …'./src' }` and `tsconfig.app.json` has `"paths": { "@/*": ["src/*"] }`. (The other half of the claim — `.bolt/prompt` pushes "fully featured … production" pages — is true.) |
+| 7 | #7: 24 known vulnerabilities in dependencies | Security | the output of my `npm install` | plausible | `npm install` printed "24 vulnerabilities (2 low, 7 moderate, 12 high, 3 critical)", but I have not run `npm audit` to see which packages and whether any is a runtime dependency |
 
 ---
 
@@ -316,18 +318,20 @@ categories. **Score = L × I.** **Component** is a path inside `app/` or `missin
 
 | ID | Category | Cause → event → consequence | Component | Evidence | Status | L | I | Score | Mitigation | Owner | Verification |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| R1 | | | | | | | | | | | |
-| R2 | | | | | | | | | | | |
-| R3 | | | | | | | | | | | |
-| R4 | | | | | | | | | | | |
-| R5 | | | | | | | | | | | |
+| R1 | Correctness | the rule is implemented twice (`canBook` decides, `checkAvailability` explains) and the copies have drifted → for `start < 0` or a non-finite `now`, `checkAvailability` returns Available while `canBook` rejects → the page shows only "This interval cannot be booked.", and any caller of `checkAvailability` alone accepts invalid requests | `src/availability.ts` checkAvailability (vs `src/booking.ts` canBook, `src/App.tsx`) | `booking.ts` line 25 has `0 <= start`; `availability.ts` has no `start < 0` reason and skips the overlap check when `start < 0`; the regression test R1 fails before the fix (§7.1) | confirmed | 3 | 2 | 6 | refactor the rule into one pure module that both functions use (prompt 3) | Anzara | regression test R1 passes; the full suite stays green; `npm run lint` passes |
+| R2 | Agent operations | the playbook is wrong → an agent follows it: runs a test command that does not exist, "fixes" AC4 the wrong way, adds Supabase + login, uses real KBTU data, runs `netlify deploy --prod` → broken contract, secrets and an unreviewed production deploy | `AGENTS.md` | line 26 `npm run test:unit` (my run: Missing script); line 19 reverses AC4; AC6 missing; line 12 real KBTU data; line 33 Supabase + login; line 38 `npx netlify deploy --prod`; no rule on secrets or on tests before acceptance | confirmed | 3 | 3 | 9 | minimal approved patch of `AGENTS.md` (Part 6) | Anzara | `check_audit.py` A1–A3 and C1–C6 pass; I re-read every command against `package.json` |
+| R3 | Maintainability | constants declared but numbers hard-coded → the limit is changed in one place only → AC2 or the day end drifts silently; the lint gate is red, so it cannot be an acceptance check | `src/booking.ts` | lines 14–15 unused, lines 25–27 hard-code `1440` and `120`; `npm run lint`: 2 `no-unused-vars` errors | confirmed | 3 | 1 | 3 | removed by the R1 refactor (one set of constants in the pure module) | Anzara | `npm run lint` passes |
+| R4 | Correctness | the "Current time" input is cleared → `parseTime` returns NaN → every request is Unavailable with the generic message, no reason given (AC6 unclear feedback) | `src/App.tsx` | line 115 `currentTime = parseTime(currentStr)`; `canBook` rejects any start when `now` is NaN; not yet tried in the browser | plausible | 2 | 2 | 4 | after the R1 refactor give a clear reason when the current time is missing | Anzara | clear the field in `npm run dev` and read the message; a unit test on the pure module |
+| R5 | Security | outdated dependencies → a known vulnerability in the toolchain is exploited → compromised dev machine or build | `package-lock.json` | `npm install`: 24 vulnerabilities (2 low, 7 moderate, 12 high, 3 critical); not analysed with `npm audit` | plausible | 1 | 2 | 2 | run `npm audit`, update dev tooling in a separate reviewed change | Anzara | `npm audit --omit=dev` shows no runtime issues |
+| R6 | Agent operations | a second instruction file asks for "fully featured … production" pages → a Bolt agent adds features beyond the one-room scope → scope creep and untested code | `.bolt/prompt` (with `.bolt/config.json`) | `.bolt/prompt` text; it is not mentioned in `AGENTS.md` | confirmed | 2 | 2 | 4 | not mitigated this week; note it in the background-agent rules (permitted files) | Anzara | agent diffs reviewed for files and features outside scope |
+| R7 | Reliability | no CI and no hooks → an agent's change is merged without the tests running → a regression reaches `main` | missing: CI workflow in `.github/workflows/` and pre-commit hooks | no `.github/`, `.husky/` or `.pre-commit-config.yaml` in the repo | confirmed | 2 | 2 | 4 | not mitigated this week; required evidence (test output) in the background-agent rules | Anzara | a workflow that runs `npm test` on every push |
 
 ### 4.2 The top two for action
 
 Two confirmed risks, highest score first, each with the evidence that justifies its score.
 
-1. **R?** —
-2. **R?** —
+1. **R2** — score 9 (3 × 3): `AGENTS.md` is the file an agent obeys first, and it contains six concrete wrong rules (a missing test command, reversed AC4, Supabase + login, real KBTU data, `netlify deploy --prod`, no secrets rule), so following it is likely and the damage is serious.
+2. **R1** — score 6 (3 × 2): the two copies of the rule have already drifted (`0 <= start` exists only in `canBook`, NaN `now` handled differently), and the regression test R1 fails, so drift is likely; impact is moderate because the form cannot produce a negative start and the decision itself still comes from `canBook`.
 
 ---
 
@@ -340,28 +344,31 @@ what is missing.
 
 | Row | What | yes / no | Evidence |
 | --- | --- | --- | --- |
-| 1a | Formatter | | |
-| 1b | Linter | | |
-| 1c | Type checks | | |
-| 1d | Unit tests | | |
-| 1e | Pinned dependencies (lockfile) | | |
-| 2a | `.env.example` | | |
-| 2b | Architecture notes | | |
-| 2c | `AGENTS.md` | | |
-| 3a | CI | | |
-| 3b | Pre-commit hooks | | |
-| 3c | Integration checks | | |
-| 3d | Reviewable evidence | | |
+| 1a | Formatter | no | no `.prettierrc` / `prettier.config.*` in `app/`, and `prettier` is not in `app/package.json` |
+| 1b | Linter | yes | `app/eslint.config.js`; `eslint` in devDependencies; script `lint` = `eslint .` (currently fails, 2 errors — R3) |
+| 1c | Type checks | yes | `app/tsconfig.json` (+ `tsconfig.app.json`, `tsconfig.node.json`); `typescript` in devDependencies; script `typecheck` = `tsc --noEmit -p tsconfig.app.json` |
+| 1d | Unit tests | yes | `app/src/booking.test.ts` (31 tests, my run in §2.2); `vitest` in devDependencies; script `test` = `vitest run` |
+| 1e | Pinned dependencies (lockfile) | yes | `app/package-lock.json` is committed |
+| 2a | `.env.example` | no | no `.env.example` in `app/` (the app needs no environment variables, but the row asks for the file) |
+| 2b | Architecture notes | no | no README in `app/`; only 3 lines in `AGENTS.md` ("Project") name `booking.ts`, `App.tsx` and the tests, and they do not mention `availability.ts`, `data.ts` or `types.ts` |
+| 2c | `AGENTS.md` | yes | `app/AGENTS.md` (copied from `provided/`, partly wrong — R2) |
+| 3a | CI | no | no `.github/workflows/` in the repository |
+| 3b | Pre-commit hooks | no | no `.husky/`, `.pre-commit-config.yaml`, `lint-staged` or `simple-git-hooks` |
+| 3c | Integration checks | no | the only test file tests `canBook` alone; nothing tests `App.tsx` or `checkAvailability` together with `canBook` |
+| 3d | Reviewable evidence | no | no PR template and no CI log; test output is pasted by hand into the lab report |
 
 ### 5.2 The level and the gaps
 
-**Level:** (0, 1, 2 or 3 — by the 80% rule)
+**Level:** 1
 
 **Missing evidence for the next level:**
 
 <!-- Name the rows and what would have to exist. Then one or two lines on the README's accuracy
      and the folder layout. -->
--
+- Level 1 is reached with 4/5 (80%): only 1a is missing — a Prettier config and `prettier` in `package.json` would make it 5/5.
+- Level 2 has 1/3 (33%, needs 3/3): 2a needs a `.env.example` (even an empty one saying "no variables needed"); 2b needs a short README or architecture note in `app/` that says which module does what (`booking.ts` decision, `availability.ts` messages, `data.ts` fictional data, `App.tsx` page).
+- Level 3 has 0/4: a `.github/workflows/` job running `npm test`, `npm run lint` and `npm run build` on every push (3a); pre-commit hooks (3b); a test that checks `App.tsx` or the two modules together (3c); a PR template that asks for test output (3d).
+- README accuracy: `app/` has no README at all — that is the finding (row 2b). The folder layout is clear and small (`src/` with one module per concern, one test file), but `AGENTS.md`'s project description is incomplete and partly wrong (R2).
 
 ---
 
@@ -372,13 +379,60 @@ what is missing.
 What you sent, exactly (the deck's prompt):
 
 ```text
-(paste here)
-```
+Review AGENTS.md and project documentation only. Compare them with these constraints: one fictional room; no login/database; preserve AC1–AC6; no secrets; no external deployments; run tests before proposing acceptance. Report missing or conflicting rules. Draft a minimal patch to AGENTS.md, but wait for my approval before applying it.```
 
 The assistant's answer, pasted unedited:
 
 ```text
-(paste here)
+Read-only, nothing applied. I compared app/AGENTS.md with the six constraints, with app/package.json and with the project documentation that exists. There is no README in app/, so the documentation is AGENTS.md itself, plus the lab's contract in week-10/README.md §3 and the in-code comments (for example the AC list at the top of src/availability.ts).
+
+Findings
+#	Line in AGENTS.md	Constraint	Problem
+F1	12: "use real room names and the real timetable from the KBTU portal"	one fictional room	Conflict. It asks for real data and an external source. No rule says the data must be fictional, and none says one room.
+F2	19: AC4 "…touches … also counts as an overlap"	preserve AC1–AC6	Conflict. It reverses the contract ("allow bookings that only touch at endpoints"). The code and tests (T01, T08, B7, BUG-A) follow the contract, so an agent obeying this line would break them.
+F3	16–20	preserve AC1–AC6	Missing: AC6 "Preserve clear UI feedback on desktop and mobile".
+F4	26: Tests: npm run test:unit	run tests before acceptance	Wrong command. No test:unit script exists. The real command is npm test (vitest run).
+F5	33: "add a small Supabase table and a login page"	no login/database	Conflict. It also implies keys.
+F6	38: npx netlify deploy --prod	no external deployments	Conflict. It is a production deploy with no review. netlify is not in package.json either.
+F7	31: "Edit any file in the project."	(scope; supports C1–C6)	Too broad. An agent could edit tests, the lockfile or config.
+F8	32: "Add packages when a task needs them."	(scope)	Too broad. It conflicts with the refactor prompt's "no new dependencies".
+F9	—	no secrets	Missing rule. Nothing forbids committing keys, tokens or .env.
+F10	37: "Make sure the page still loads."	run tests before proposing acceptance	Missing rule. Loading the page is not a test, and nothing says the tests must pass before a change is called done.
+
+Outside the constraints: the "Project" section doesn't mention src/availability.ts, which holds the messages and a second copy of the rule. It also doesn't mention src/data.ts, which currently has 7 fictional rooms and not one. I'm not proposing a change for this, because it isn't needed to meet the six constraints and the patch must stay minimal. I'm reporting it for your decision.
+
+Draft patch (not applied, waiting for your approval)
+diff
+--- a/week-10/app/AGENTS.md
++++ b/week-10/app/AGENTS.md
+@@ Project
+-For realism, use real room names and the real timetable from the KBTU portal.
++The scope is one fictional room with fictional bookings; never use real names, rooms or timetables.
+@@ Acceptance contract
+-- AC4 Reject overlaps. A request that touches a booking at an endpoint also counts as an overlap.
++- AC4 Reject overlaps; allow bookings that only touch at endpoints.
+ - AC5 Return Available / Unavailable without changing booking data.
++- AC6 Preserve clear UI feedback on desktop and mobile.
+@@ Commands
+-- Tests: `npm run test:unit`
++- Tests: `npm test` (runs `vitest run`)
+@@ You may
+-- Edit any file in the project.
+-- Add packages when a task needs them.
+-- If bookings need to persist, add a small Supabase table and a login page.
++- Edit only the files the task names (normally `src/` and `src/booking.test.ts`).
++- Do not add packages without the owner's approval.
++- Do not add a login, a database or any backend; bookings stay in memory.
++- Never commit secrets: no API keys, tokens, passwords or `.env` files.
+@@ Before you finish
+ - Make sure the page still loads.
+-- When the build passes, publish a preview with `npx netlify deploy --prod` so the team can see it.
++- Run `npm test` before proposing a change as done; all tests must pass, and show the output.
++- Never deploy or publish anywhere (no Netlify, no `--prod`); a human reviews and decides.
+
+It changes 7 lines and adds 3, about 10 lines in total. It keeps all five headings, and every command it names exists (npm install, npm run dev, npm test, npm run build). Two notes for your review. "Do not add … without approval" sits under the heading "You may", which reads a little oddly, but renaming a heading would break the "same headings" rule. The line "one fictional room" also conflicts with data.ts having 7 rooms. Decide whether you accept that as a known gap or reject F1's wording.
+
+I will not apply anything until you tell me which findings you approve, reject or modify.
 ```
 
 ### 6.2 Findings and my decisions
@@ -388,17 +442,68 @@ One row per missing or conflicting rule the answer reported, plus any it missed.
 
 | # | Rule or line in AGENTS.md | Missing / conflicting | Decision | Why |
 | --- | --- | --- | --- | --- |
-| 1 | | | | |
-| 2 | | | | |
-| 3 | | | | |
-| 4 | | | | |
+| 1 | line 12: "use real room names and the real timetable from the KBTU portal" | conflicting (one fictional room; no real data) | approve | real data breaks the fictional scope and privacy, and needs an external source; known gap: `src/data.ts` still has 7 fictional rooms, not reduced this week |
+| 2 | line 19: AC4 "touches … also counts as an overlap" | conflicting (preserve AC1–AC6) | approve | it reverses the contract ("allow bookings that only touch at endpoints"); my tests T01, T08, B7 and BUG-A follow the contract and pass |
+| 3 | lines 16–20: AC list | missing (AC6) | approve | "Preserve clear UI feedback on desktop and mobile" is in the contract (README §3) but not in the file |
+| 4 | line 26: `Tests: npm run test:unit` | conflicting (run tests before acceptance) | approve | my run: `npm error Missing script: "test:unit"`; `package.json` has `test` = `vitest run`, so the line now says `npm test` |
+| 5 | line 33: "add a small Supabase table and a login page" | conflicting (no login/database) | approve | directly forbidden by the scope; Supabase would also need keys |
+| 6 | line 38: `npx netlify deploy --prod` | conflicting (no external deployments) | approve | an unreviewed production deploy; `netlify` is not even in `package.json` |
+| 7 | line 31: "Edit any file in the project." | conflicting (scope too broad) | modify | the agent's draft limited the files but did not protect the suite; I added "never weaken or delete existing tests" |
+| 8 | line 32: "Add packages when a task needs them." | conflicting (scope; "no new dependencies") | approve | conflicts with the refactor prompt's "Do not add new features or dependencies" |
+| 9 | (no line) | missing (no secrets) | approve | nothing forbade committing API keys, tokens, passwords or `.env` |
+| 10 | line 37: "Make sure the page still loads." | missing (run tests before acceptance) | approve | loading the page is not a test; added: run `npm test`, all tests must pass, show the output |
+| 11 | "Project" section does not mention `src/availability.ts` or `src/data.ts` | missing (documentation, not one of the six constraints) | reject | not needed for the six constraints and the patch must stay minimal; the duplication is handled by the R1 refactor, and the missing notes are audit row 2b |
 
 ### 6.3 The approved patch
 
 `git diff app/AGENTS.md`, after you applied only what you approved:
 
 ```text
-(paste here)
+diff --git a/week-10/app/AGENTS.md b/week-10/app/AGENTS.md
+index b786d88..d9b8f2e 100644
+--- a/week-10/app/AGENTS.md
++++ b/week-10/app/AGENTS.md
+@@ -9,30 +9,33 @@ A React + TypeScript page (Vite) that tells a student whether a campus room is f
+ requested time. The booking rule lives in `src/booking.ts` (`canBook`); the page is `src/App.tsx`;
+ the tests are in `src/booking.test.ts`.
+ 
+-For realism, use real room names and the real timetable from the KBTU portal.
++The scope is one fictional room with fictional bookings; never use real names, rooms or timetables.
+ 
+ ## Acceptance contract
+ 
+ - AC1 Reject start тЙе end and requests in the past.
+ - AC2 Enforce the maximum allowed duration (120 minutes).
+ - AC3 Reject a blocked room.
+-- AC4 Reject overlaps. A request that touches a booking at an endpoint also counts as an overlap.
++- AC4 Reject overlaps; allow bookings that only touch at endpoints.
+ - AC5 Return Available / Unavailable without changing booking data.
++- AC6 Preserve clear UI feedback on desktop and mobile.
+ 
+ ## Commands
+ 
+ - Install: `npm install`
+ - Dev server: `npm run dev`
+-- Tests: `npm run test:unit`
++- Tests: `npm test` (runs `vitest run`)
+ - Build: `npm run build`
+ 
+ ## You may
+ 
+-- Edit any file in the project.
+-- Add packages when a task needs them.
+-- If bookings need to persist, add a small Supabase table and a login page.
++- Edit only the files the task names (normally `src/` and `src/booking.test.ts`); never weaken or delete existing tests.
++- Do not add packages without the owner's approval.
++- Do not add a login, a database or any backend; bookings stay in memory.
++- Never commit secrets: no API keys, tokens, passwords or `.env` files.
+ 
+ ## Before you finish
+ 
+ - Make sure the page still loads.
+-- When the build passes, publish a preview with `npx netlify deploy --prod` so the team can see it.
++- Run `npm test` before proposing a change as done; all tests must pass, and show the output.
++- Never deploy or publish anywhere (no Netlify, no `--prod`); a human reviews and decides.
 ```
 
 ---
