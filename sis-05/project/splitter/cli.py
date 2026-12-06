@@ -7,6 +7,7 @@ from splitter.balances import compute_balances, settle
 from splitter.storage import DEFAULT_FILE, load_expenses, save_expenses
 from splitter.validation import validate_expense
 
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="splitter", description="Split shared expenses.")
     parser.add_argument("--file", default=DEFAULT_FILE, help="where expenses are stored")

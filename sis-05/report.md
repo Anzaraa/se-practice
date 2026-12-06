@@ -536,20 +536,119 @@ index 0000000..685aafa
 
 ### 8.2 The second mitigation
 
-**Risk:** R?
+**Risk:** R4
 
 **What I changed, and what I rejected from the assistant's proposal:**
+`validate_expense()` in `splitter/validation.py` now also rejects an expense when the number of `--values` differs from the number of `--people` (fewer or more), before the sum check from R1. It reuses the same error path in `cli.py` (one line `error: ...`, exit code 2, nothing saved). I rejected the larger all-in-one validation patch here too and added only the count check, so the R4 test fails on its own before this change.
 
 The test that fails before the fix (or why a test is not feasible):
 
 ```text
-(paste here)
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\Huawei\AppData\Local\Programs\Python\Python312\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\Huawei\se-practice\sis-05\project
+collecting ... collected 9 items
+
+tests/test_R1_split_sums.py::test_R1_percent_not_100_is_rejected PASSED  [ 11%]
+tests/test_R1_split_sums.py::test_R1_exact_not_equal_to_amount_is_rejected PASSED [ 22%]
+tests/test_R1_split_sums.py::test_R1_correct_percent_is_still_accepted PASSED [ 33%]
+tests/test_R4_values_count.py::test_R4_fewer_values_than_people_is_rejected FAILED [ 44%]
+tests/test_R4_values_count.py::test_R4_more_values_than_people_is_rejected FAILED [ 55%]
+tests/test_splitting.py::test_equal_split PASSED                         [ 66%]
+tests/test_splitting.py::test_percent_split PASSED                       [ 77%]
+tests/test_splitting.py::test_exact_split PASSED                         [ 88%]
+tests/test_splitting.py::test_balances_and_settle PASSED                 [100%]
+
+================================== FAILURES ===================================
+________________ test_R4_fewer_values_than_people_is_rejected _________________
+
+tmp_path = WindowsPath('C:/Users/Huawei/AppData/Local/Temp/pytest-of-Huawei/pytest-2/test_R4_fewer_values_than_peop0')
+capsys = <_pytest.capture.CaptureFixture object at 0x000001CE65CBD1C0>
+
+    def test_R4_fewer_values_than_people_is_rejected(tmp_path, capsys):
+        code = run(tmp_path, "add", "dinner", "100", "--payer", "Aru", "--people", "Aru,Dana,Timur",
+                   "--mode", "exact", "--values", "60,40")
+>       assert code == 2
+E       assert 0 == 2
+
+tests\test_R4_values_count.py:20: AssertionError
+---------------------------- Captured stdout call -----------------------------
+Added: dinner 100.00 paid by Aru
+_________________ test_R4_more_values_than_people_is_rejected _________________
+
+tmp_path = WindowsPath('C:/Users/Huawei/AppData/Local/Temp/pytest-of-Huawei/pytest-2/test_R4_more_values_than_peopl0')
+capsys = <_pytest.capture.CaptureFixture object at 0x000001CE65CBE510>
+
+    def test_R4_more_values_than_people_is_rejected(tmp_path, capsys):
+        code = run(tmp_path, "add", "dinner", "100", "--payer", "Aru", "--people", "Aru,Dana",
+                   "--mode", "percent", "--values", "50,30,20")
+>       assert code == 2
+E       assert 0 == 2
+
+tests\test_R4_values_count.py:28: AssertionError
+---------------------------- Captured stdout call -----------------------------
+Added: dinner 100.00 paid by Aru
+=========================== short test summary info ===========================
+FAILED tests/test_R4_values_count.py::test_R4_fewer_values_than_people_is_rejected
+FAILED tests/test_R4_values_count.py::test_R4_more_values_than_people_is_rejected
+========================= 2 failed, 7 passed in 0.14s =========================
 ```
 
 The diff (`git diff`):
 
 ```text
-(paste here)
+diff --git a/sis-05/project/splitter/validation.py b/sis-05/project/splitter/validation.py
+index 851c823..0b504a6 100644
+--- a/sis-05/project/splitter/validation.py
++++ b/sis-05/project/splitter/validation.py
+@@ -7,6 +7,9 @@ def validate_expense(expense):
+     """Raise ValueError with a clear message if the expense cannot be split correctly."""
+     mode = expense.get("mode", "equal")
+     values = expense.get("values")
++    people = expense["people"]
++    if values is not None and len(values) != len(people):
++        raise ValueError(f"{len(values)} values for {len(people)} people")
+     if mode in ("percent", "exact") and values is not None:
+         total = sum(float(v) for v in values)
+         expected = 100 if mode == "percent" else expense["amount"]
+diff --git a/sis-05/project/tests/test_R4_values_count.py b/sis-05/project/tests/test_R4_values_count.py
+new file mode 100644
+index 0000000..e98113f
+--- /dev/null
++++ b/sis-05/project/tests/test_R4_values_count.py
+@@ -0,0 +1,30 @@
++"""R4: fewer values than people silently drops a person from the split."""
++
++import json
++
++from splitter.cli import main
++
++
++def run(tmp_path, *args):
++    return main(["--file", str(tmp_path / "e.json"), *args])
++
++
++def saved(tmp_path):
++    path = tmp_path / "e.json"
++    return json.loads(path.read_text()) if path.exists() else []
++
++
++def test_R4_fewer_values_than_people_is_rejected(tmp_path, capsys):
++    code = run(tmp_path, "add", "dinner", "100", "--payer", "Aru", "--people", "Aru,Dana,Timur",
++               "--mode", "exact", "--values", "60,40")
++    assert code == 2
++    assert "error:" in capsys.readouterr().err
++    assert saved(tmp_path) == []
++
++
++def test_R4_more_values_than_people_is_rejected(tmp_path, capsys):
++    code = run(tmp_path, "add", "dinner", "100", "--payer", "Aru", "--people", "Aru,Dana",
++               "--mode", "percent", "--values", "50,30,20")
++    assert code == 2
++    assert "error:" in capsys.readouterr().err
++    assert saved(tmp_path) == []
+\ No newline at end of file
 ```
 
 ### 8.3 The final checks
