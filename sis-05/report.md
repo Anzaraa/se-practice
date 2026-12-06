@@ -123,24 +123,45 @@ Where each topic is in the file (the heading, or the line).
 
 ### 4.1 The maintainability problem
 
-<!-- One problem: the file and lines, and why it makes the code harder to change. Write below this line -->
+`splitter/splitting.py` lines 13-24: one function holds an `if / elif / elif / else` chain on the `mode` string, one branch per split mode. Adding a new mode (for example "shares") means editing the middle of this function, and the list of mode names is repeated as text in `splitter/cli.py` line 20 (`help="equal, exact or percent"`), so the two can drift apart.
 
 ### 4.2 The pattern I evaluated
 
-<!-- Strategy, Adapter, or another you can name; what it would change for this problem. Write below this line -->
+Strategy: one small function per mode with the same signature `(amount, people, values) -> shares`, and a dictionary `SPLIT_STRATEGIES` from the mode name to the function; `split_expense()` only looks the strategy up. A new mode becomes one new function plus one dictionary entry. Adapter does not fit: there is no second interface to adapt (one storage format, one caller).
 
 ### 4.3 My decision, before and after
 
-**Decision:** applied / not warranted
+**Decision:** applied
 
-<!-- Why, and the structure before and after (functions, modules, or a diagram in a code block). Write below this line -->
+The `if / elif` chain was replaced by one function per mode and a dictionary, with no change in behaviour: the public function `split_expense()` keeps the same arguments and results, and the same 4 tests pass. I applied it because the next feature I would add is a new split mode, and now that is one function and one dictionary entry instead of another branch in the middle of a long function. Trade-off: the file grew from 25 to 35 lines. The duplicated mode list in `cli.py` line 20 is still there; it is not changed in this refactoring.
+
+Before:
+    split_expense(amount, people, mode, values)   # if / elif / elif / else on mode
+
+After:
+    _split_equal(amount, people, values)
+    _split_exact(amount, people, values)
+    _split_percent(amount, people, values)
+    SPLIT_STRATEGIES = {"equal": ..., "exact": ..., "percent": ...}
+    split_expense(amount, people, mode, values)   # looks up SPLIT_STRATEGIES[mode]
 
 ### 4.4 The acceptance criteria still hold
 
 The real output of the same checks, run after the decision:
 
 ```text
-(paste here)
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\Huawei\AppData\Local\Programs\Python\Python312\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\Huawei\se-practice\sis-05\project
+collecting ... collected 4 items
+
+tests/test_splitting.py::test_equal_split PASSED                         [ 25%]
+tests/test_splitting.py::test_percent_split PASSED                       [ 50%]
+tests/test_splitting.py::test_exact_split PASSED                         [ 75%]
+tests/test_splitting.py::test_balances_and_settle PASSED                 [100%]
+
+============================== 4 passed in 0.02s ==============================
 ```
 
 ---
