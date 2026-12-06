@@ -382,20 +382,156 @@ Two confirmed risks, highest score first, each with the evidence that justifies 
 
 ### 8.1 The first mitigation
 
-**Risk:** R?
+**Risk:** R1
 
 **What I changed, and what I rejected from the assistant's proposal:**
+New `splitter/validation.py` with `validate_expense()`: for `percent` and `exact` modes it adds up the values and rejects the expense if the total differs from 100 (percent) or from the amount (exact) by more than 0.01. `splitter/cli.py` calls it in `add` before saving; on an error it prints one line `error: ...` to stderr and returns exit code 2, so nothing is written. I rejected the assistant's first, larger patch that validated everything at once (amount, names, mode, missing values, counts) in one commit: I kept this change to R1 only, so each mitigation can be tested and reviewed on its own.
 
 The test that fails before the fix (or why a test is not feasible):
 
 ```text
-(paste here)
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\Huawei\AppData\Local\Programs\Python\Python312\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\Huawei\se-practice\sis-05\project
+collecting ... collected 7 items
+
+tests/test_R1_split_sums.py::test_R1_percent_not_100_is_rejected FAILED  [ 14%]
+tests/test_R1_split_sums.py::test_R1_exact_not_equal_to_amount_is_rejected FAILED [ 28%]
+tests/test_R1_split_sums.py::test_R1_correct_percent_is_still_accepted PASSED [ 42%]
+tests/test_splitting.py::test_equal_split PASSED                         [ 57%]
+tests/test_splitting.py::test_percent_split PASSED                       [ 71%]
+tests/test_splitting.py::test_exact_split PASSED                         [ 85%]
+tests/test_splitting.py::test_balances_and_settle PASSED                 [100%]
+
+================================== FAILURES ===================================
+_____________________ test_R1_percent_not_100_is_rejected _____________________
+
+tmp_path = WindowsPath('C:/Users/Huawei/AppData/Local/Temp/pytest-of-Huawei/pytest-0/test_R1_percent_not_100_is_rej0')
+capsys = <_pytest.capture.CaptureFixture object at 0x0000021CACE41C10>
+
+    def test_R1_percent_not_100_is_rejected(tmp_path, capsys):
+        code = run(tmp_path, "add", "lunch", "100", "--payer", "A", "--people", "A,B",
+                   "--mode", "percent", "--values", "50,30")
+>       assert code == 2
+E       assert 0 == 2
+
+tests\test_R1_split_sums.py:20: AssertionError
+---------------------------- Captured stdout call -----------------------------
+Added: lunch 100.00 paid by A
+________________ test_R1_exact_not_equal_to_amount_is_rejected ________________
+
+tmp_path = WindowsPath('C:/Users/Huawei/AppData/Local/Temp/pytest-of-Huawei/pytest-0/test_R1_exact_not_equal_to_amo0')
+capsys = <_pytest.capture.CaptureFixture object at 0x0000021CACE43500>
+
+    def test_R1_exact_not_equal_to_amount_is_rejected(tmp_path, capsys):
+        code = run(tmp_path, "add", "dinner", "100", "--payer", "Aru", "--people", "Aru,Dana",
+                   "--mode", "exact", "--values", "60,30")
+>       assert code == 2
+E       assert 0 == 2
+
+tests\test_R1_split_sums.py:28: AssertionError
+---------------------------- Captured stdout call -----------------------------
+Added: dinner 100.00 paid by Aru
+=========================== short test summary info ===========================
+FAILED tests/test_R1_split_sums.py::test_R1_percent_not_100_is_rejected - ass...
+FAILED tests/test_R1_split_sums.py::test_R1_exact_not_equal_to_amount_is_rejected
+========================= 2 failed, 5 passed in 0.13s =========================
 ```
 
 The diff (`git diff`):
 
 ```text
-(paste here)
+diff --git a/sis-05/project/splitter/cli.py b/sis-05/project/splitter/cli.py
+index 24d4f1a..4574892 100644
+--- a/sis-05/project/splitter/cli.py
++++ b/sis-05/project/splitter/cli.py
+@@ -5,7 +5,7 @@ import sys
+ 
+ from splitter.balances import compute_balances, settle
+ from splitter.storage import DEFAULT_FILE, load_expenses, save_expenses
+-
++from splitter.validation import validate_expense
+ 
+ def main(argv=None):
+     parser = argparse.ArgumentParser(prog="splitter", description="Split shared expenses.")
+@@ -36,6 +36,11 @@ def main(argv=None):
+         }
+         if args.values:
+             expense["values"] = args.values.split(",")
++        try:
++            validate_expense(expense)
++        except ValueError as err:
++            print(f"error: {err}", file=sys.stderr)
++            return 2
+         expenses.append(expense)
+         save_expenses(expenses, args.file)
+         print("Added: %s %.2f paid by %s" % (args.description, args.amount, args.payer))
+diff --git a/sis-05/project/splitter/validation.py b/sis-05/project/splitter/validation.py
+new file mode 100644
+index 0000000..851c823
+--- /dev/null
++++ b/sis-05/project/splitter/validation.py
+@@ -0,0 +1,14 @@
++"""Check an expense before it is saved, so a wrong split never reaches the file."""
++
++TOLERANCE = 0.01  # one cent
++
++
++def validate_expense(expense):
++    """Raise ValueError with a clear message if the expense cannot be split correctly."""
++    mode = expense.get("mode", "equal")
++    values = expense.get("values")
++    if mode in ("percent", "exact") and values is not None:
++        total = sum(float(v) for v in values)
++        expected = 100 if mode == "percent" else expense["amount"]
++        if abs(total - expected) > TOLERANCE:
++            raise ValueError(f"{mode} values add up to {total:.2f}, expected {expected:.2f}")
+\ No newline at end of file
+diff --git a/sis-05/project/tests/test_R1_split_sums.py b/sis-05/project/tests/test_R1_split_sums.py
+new file mode 100644
+index 0000000..685aafa
+--- /dev/null
++++ b/sis-05/project/tests/test_R1_split_sums.py
+@@ -0,0 +1,37 @@
++"""R1: percentages or exact amounts that do not add up are accepted and money is lost."""
++
++import json
++
++from splitter.cli import main
++
++
++def run(tmp_path, *args):
++    return main(["--file", str(tmp_path / "e.json"), *args])
++
++
++def saved(tmp_path):
++    path = tmp_path / "e.json"
++    return json.loads(path.read_text()) if path.exists() else []
++
++
++def test_R1_percent_not_100_is_rejected(tmp_path, capsys):
++    code = run(tmp_path, "add", "lunch", "100", "--payer", "A", "--people", "A,B",
++               "--mode", "percent", "--values", "50,30")
++    assert code == 2
++    assert "error:" in capsys.readouterr().err
++    assert saved(tmp_path) == []
++
++
++def test_R1_exact_not_equal_to_amount_is_rejected(tmp_path, capsys):
++    code = run(tmp_path, "add", "dinner", "100", "--payer", "Aru", "--people", "Aru,Dana",
++               "--mode", "exact", "--values", "60,30")
++    assert code == 2
++    assert "error:" in capsys.readouterr().err
++    assert saved(tmp_path) == []
++
++
++def test_R1_correct_percent_is_still_accepted(tmp_path):
++    code = run(tmp_path, "add", "taxi", "40", "--payer", "Dana", "--people", "Aru,Dana",
++               "--mode", "percent", "--values", "50,50")
++    assert code == 0
++    assert len(saved(tmp_path)) == 1
+\ No newline at end of file
 ```
 
 ### 8.2 The second mitigation
