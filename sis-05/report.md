@@ -800,17 +800,13 @@ The main money risks, R1 and R4, are closed by tests that failed before the fix 
 
 ## 10. AI reflection
 
-<!-- 200-300 words, in your own words, without the assistant. Answer all four:
-     1. Which assistant and model did you use, and what context did it receive?
-     2. One useful AI suggestion, and one inaccurate, weak or unverified one.
-     3. What did you personally check, and how did the tests change your decisions?
-     4. Did AGENTS.md improve the process? What should improve next?
-     Worthless: "The AI was very helpful and saved me a lot of time."
-     Worth everything: "Claude (claude-sonnet-5-5) got the README, AGENTS.md and the diff. Its R1,
-     eval on the shares field, was right: test_R1 failed before the fix. Its claim that the tests
-     were flaky was unsupported: ten runs, ten passes." -->
+Both parts were done by one model, Claude Opus 5.5 (claude-opus-5-5), but in different chats. In the main chat it helped write the review prompt, score the risks, do the readiness audit and prepare the release decision. The review ran in a separate new chat. It only received text: AGENTS.md, README.md, requirements-dev.txt and the splitter/ and tests/ files; it had no access to my repository.
 
-<!-- Write your reflection below this line -->
+The most useful finding was C3: when there are fewer values than people, `zip` silently drops the extra person, and Timur disappeared from the balance. My own check confirmed it; it became R4. A weak point: the reviewer still ran some code (it checked `100/3` and `json` output), although my prompt said it could not run the tests. It did not run the tests, so the rule was not broken, but my prompt did not say whether other code was allowed, and the AI decided that itself. Next time such a limit must be stated explicitly.
+
+I checked every finding against the code by file and line. The tests for R1 and R4 failed first and passed only after the fix (evidence/08, 09). I lowered L only where an "after" file proves it. After my edit, ruff found a new I001 error, so every fix must go through the linter again.
+
+AGENTS.md helped: the commands and the forbidden actions were explicit for the reviewer, and checks P3-P5 passed. But the AI did not read AGENTS.md from the repository; I pasted it by hand, so I could not check how a real agent works with it. Next time I would give the agent read-only access, add a ruff config, pin the pytest and ruff versions and describe the venv setup in the README.
 
 ---
 
