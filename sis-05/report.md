@@ -13,13 +13,13 @@ grader find your answers by them. You can add rows to any table, but never remov
 
 | | |
 | --- | --- |
-| Project (name, and what it does in one line) | |
-| Language and stack | |
-| Where it comes from (my own / Smart Campus / other: say what) | |
-| Baseline commit — the project brought in unchanged (§3 of the README) | |
-| Assistant (tool) | |
-| Exact model (with its version, or `not displayed`) | |
-| Where I ran the commands (my computer / Codespace / Bolt terminal / …) | |
+| Project (name, and what it does in one line) | Expense Splitter: a command-line tool that records shared expenses, splits each one (equal / exact / percent) and shows who pays whom |
+| Language and stack | Python 3.12, standard library only; pytest for tests, ruff for lint |
+| Where it comes from (my own / Smart Campus / other: say what) | other: a small project written with Claude (claude-opus-5-5) on 2026-12-06 for this SIS; I ran and checked it myself. Disclosed in AI_USAGE.md |
+| Baseline commit — the project brought in unchanged (§3 of the README) | `0470703` |
+| Assistant (tool) | Claude (claude.ai chat) |
+| Exact model (with its version, or `not displayed`) | claude-opus-5-5 (Claude Opus 5.5) |
+| Where I ran the commands (my computer / Codespace / Bolt terminal / …) | my computer: Windows, Python 3.12.10, Git Bash |
 
 ---
 
@@ -28,14 +28,13 @@ grader find your answers by them. You can add rows to any table, but never remov
 ### 2.1 Repository map
 
 Real paths in `project/`.
-
 | Part | Where (paths) and what it does |
 | --- | --- |
-| Entry points | |
-| Modules | |
-| Dependencies (and where they are declared) | |
-| Tests | |
-| Build / run scripts | |
+| Entry points | `splitter/__main__.py` runs `python -m splitter` and calls `main()` in `splitter/cli.py` |
+| Modules | `splitter/cli.py`: commands add / list / balance and all printing; `splitter/splitting.py`: `split_expense()` splits one expense into shares; `splitter/balances.py`: `compute_balances()` and `settle()` (who pays whom); `splitter/storage.py`: `load_expenses()` / `save_expenses()` read and write `expenses.json` |
+| Dependencies (and where they are declared) | runtime: none, standard library only (argparse, json, os); dev: `requirements-dev.txt` lists `pytest` without a version |
+| Tests | `tests/test_splitting.py`: 4 pytest tests (equal, percent, exact split; balances and settle) |
+| Build / run scripts | none (no Makefile, no pyproject.toml); run with `python -m splitter ...` |
 
 ### 2.2 Commands
 
@@ -44,16 +43,28 @@ At least three. **Kind:** `test`, `lint`, `type`, `build` or `run`. **Exists:** 
 
 | Command | Kind | Exists | Result | Note |
 | --- | --- | --- | --- | --- |
-| | | | | |
-| | | | | |
-| | | | | |
+| `python -m pytest -v` | test | yes | pass | 4 passed, exit 0 (evidence/01_pytest.txt) |
+| `pytest -q` | test | yes | fail | exit 2, see evidence/02_pytest_bare.txt |
+| `ruff check .` | lint | yes | fail | exit 1, see evidence/03_ruff.txt; ruff 0.17.6 installed with pip, it is not in requirements-dev.txt |
+| `python -m splitter --file demo.json add / list / balance` | run | yes | pass | output in evidence/04_run.txt |
 
 ### 2.3 Baseline output
 
 The **real** output of the baseline test run (or of running the program, if there were no tests):
 
 ```text
-(paste here)
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\Huawei\AppData\Local\Programs\Python\Python312\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\Huawei\se-practice\sis-05\project
+collecting ... collected 4 items
+
+tests/test_splitting.py::test_equal_split PASSED                         [ 25%]
+tests/test_splitting.py::test_percent_split PASSED                       [ 50%]
+tests/test_splitting.py::test_exact_split PASSED                         [ 75%]
+tests/test_splitting.py::test_balances_and_settle PASSED                 [100%]
+
+============================== 4 passed in 0.01s ==============================
 ```
 
 ### 2.4 Weaknesses and missing checks
@@ -63,9 +74,9 @@ it) or `assumption` (not yet shown).
 
 | # | Weakness or missing check | Evidence | Kind |
 | --- | --- | --- | --- |
-| 1 | | | |
-| 2 | | | |
-| 3 | | | |
+| 1 | Percent split does not check that values add up to 100, so an incomplete split is accepted and part of the expense is lost | `splitter/splitting.py` lines 20-22; `--values 50,30` accepted, balance A 50.00 / B -30.00, 20 lost (evidence/05_percent_80.txt) | fact |
+| 2 | Tests do not run with plain `pytest`: the import path is not configured (no pytest.ini / pyproject.toml), only `python -m pytest` works, and the README does not explain why | `pytest -q`: `ModuleNotFoundError: No module named 'splitter'`, exit 2 (evidence/02_pytest_bare.txt) | fact |
+| 3 | No linter setup: ruff has no config and is not a dev dependency, so style issues go unnoticed | `ruff check .`: 4 × UP031 in `splitter/cli.py` lines 41, 46, 52, 55, exit 1 (evidence/03_ruff.txt); no lint config, ruff not in requirements-dev.txt | fact |
 
 ### 2.5 Acceptance criteria
 
@@ -73,9 +84,11 @@ Three to five things that must still be true after every change, and how you che
 
 | ID | Must remain true | How I check it (a test, a command, a step) |
 | --- | --- | --- |
-| AC1 | | |
-| AC2 | | |
-| AC3 | | |
+| AC1 | All existing tests pass | `python -m pytest`: every test passes, exit 0 |
+| AC2 | An equal split of 90 between Aru, Dana and Timur paid by Aru gives balances +60 / -30 / -30 and two payments of 30 to Aru | `test_balances_and_settle` in tests/test_splitting.py |
+| AC3 | A valid expense (equal, or percent 50,50) is accepted, saved to the `--file` path and shown by `list` | run `add` and `list` with `--file demo.json` (as in evidence/04_run.txt) |
+| AC4 | The command line stays the same: `add`, `list`, `balance` and the flags `--payer --people --mode --values --file` | the same demo run works without changes |
+| AC5 | The application uses the standard library only | no third-party import in `splitter/`; requirements-dev.txt holds only dev tools |
 
 ---
 
@@ -85,9 +98,10 @@ Three to five things that must still be true after every change, and how you che
 
 | | |
 | --- | --- |
-| File (`project/AGENTS.md` or `project/CLAUDE.md`) | |
-| Created or improved? | |
-| Does the assistant load it by itself? (`yes` / `no, I pasted it` / `not sure, I pasted it`) | |
+| File (`project/AGENTS.md` or `project/CLAUDE.md`) | `project/AGENTS.md` |
+| Created or improved? | created (the baseline had none); drafted by Claude (claude-opus-5-5), read and accepted by me; in the same commit I added `ruff` to requirements-dev.txt so the lint command in AGENTS.md exists (a dependency change I reviewed) |
+| Does the assistant load it by itself? (`yes` / `no, I pasted it` / `not sure, I pasted it`) | no, I pasted it: the claude.ai chat cannot read files from my repository, so I paste AGENTS.md together with the code |
+
 
 ### 3.2 What it covers
 
@@ -95,13 +109,13 @@ Where each topic is in the file (the heading, or the line).
 
 | Topic | Where in the file |
 | --- | --- |
-| Purpose | |
-| Architecture | |
-| Setup | |
-| Safe commands | |
-| Coding conventions | |
-| Test expectations | |
-| Forbidden actions | |
+| Purpose | `## Purpose` |
+| Architecture | `## Architecture` (table of files) |
+| Setup | `## Setup` |
+| Safe commands | `## Safe commands` (tests, lint, build check, run) |
+| Coding conventions | `## Coding conventions` |
+| Test expectations | `## Test expectations` |
+| Forbidden actions | `## Forbidden actions` (1 secrets, 2 production deploys, 3 destructive commands, 4 dependency changes without review) |
 
 ---
 

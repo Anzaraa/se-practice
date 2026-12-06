@@ -1,0 +1,8 @@
+$ python -m splitter --file t.json add lunch 100 --payer A --people A,B --mode percent --values 50,30
+Added: lunch 100.00 paid by A
+
+$ python -m splitter --file t.json balance
+A             50.00
+B            -30.00
+
+B pays A 30.00

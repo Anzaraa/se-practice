@@ -1,0 +1,64 @@
+UP031 Use format specifiers instead of percent format
+  --> splitter\cli.py:41:15
+   |
+39 |         expenses.append(expense)
+40 |         save_expenses(expenses, args.file)
+41 |         print("Added: %s %.2f paid by %s" % (args.description, args.amount, args.payer))
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+42 |     elif args.command == "list":
+43 |         if not expenses:
+   |
+help: Replace with format specifiers
+   |
+40 |         save_expenses(expenses, args.file)
+   -         print("Added: %s %.2f paid by %s" % (args.description, args.amount, args.payer))
+41 +         print("Added: {} {:.2f} paid by {}".format(args.description, args.amount, args.payer))
+42 |     elif args.command == "list":
+   |
+note: This is an unsafe fix and may change runtime behavior
+
+UP031 Use format specifiers instead of percent format
+  --> splitter\cli.py:46:19
+   |
+44 |             print("No expenses yet.")
+45 |         for n, e in enumerate(expenses, 1):
+46 |             print("%d. %s - %.2f paid by %s, split %s between %s"
+   |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+47 |                   % (n, e["description"], e["amount"], e["payer"], e.get("mode", "equal"),
+48 |                      ", ".join(e["people"])))
+   |
+help: Replace with format specifiers
+
+UP031 Use format specifiers instead of percent format
+  --> splitter\cli.py:52:19
+   |
+50 |         balances = compute_balances(expenses)
+51 |         for person, b in sorted(balances.items()):
+52 |             print("%-10s %8.2f" % (person, b))
+   |                   ^^^^^^^^^^^^^
+53 |         print()
+54 |         for debtor, creditor, amount in settle(balances):
+   |
+help: Replace with format specifiers
+
+UP031 Use format specifiers instead of percent format
+  --> splitter\cli.py:55:19
+   |
+53 |         print()
+54 |         for debtor, creditor, amount in settle(balances):
+55 |             print("%s pays %s %.2f" % (debtor, creditor, amount))
+   |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+56 |     else:
+57 |         parser.print_help()
+   |
+help: Replace with format specifiers
+   |
+54 |         for debtor, creditor, amount in settle(balances):
+   -             print("%s pays %s %.2f" % (debtor, creditor, amount))
+55 +             print("{} pays {} {:.2f}".format(debtor, creditor, amount))
+56 |     else:
+   |
+note: This is an unsafe fix and may change runtime behavior
+
+Found 4 errors.
+2 unsafe fixes available with `--fix --unsafe-fixes`.
