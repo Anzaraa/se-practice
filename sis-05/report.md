@@ -355,26 +355,27 @@ Two confirmed risks, highest score first, each with the evidence that justifies 
 
 | Row | What | yes / no | Evidence |
 | --- | --- | --- | --- |
-| 1a | Tests, one command | | |
-| 1b | Lint or type check | | |
-| 1c | Build or run from a clean copy | | |
-| 1d | Pinned dependencies | | |
-| 2a | README accurate | | |
-| 2b | Reproducible setup | | |
-| 2c | `AGENTS.md` with safe commands and forbidden actions | | |
-| 3a | CI | | |
-| 3b | Logging an agent can read | | |
-| 3c | Security safeguards | | |
-| 3d | Review gate before merge | | |
+| 1a | Tests, one command | yes | `python -m pytest` runs all tests: 9 passed (evidence/10_final_pytest.txt) |
+| 1b | Lint or type check | no | ruff is listed in requirements-dev.txt and AGENTS.md, but there is no ruff config file; it runs on defaults and fails with 4 UP031 (evidence/10_final_ruff.txt) |
+| 1c | Build or run from a clean copy | yes | `python -m splitter --file demo.json add / balance` works with the standard library only (evidence/10_final_run.txt) |
+| 1d | Pinned dependencies | no | the app has no third-party dependencies, but requirements-dev.txt lists `pytest` and `ruff` with no versions (R5) |
+| 2a | README accurate | yes | the README commands `pip install -r requirements-dev.txt`, `python -m splitter ...` and `python -m pytest` work as written (evidence/01_pytest.txt, 04_run.txt) |
+| 2b | Reproducible setup | no | README has no virtual-environment step and does not explain that bare `pytest` fails (evidence/02_pytest_bare.txt) |
+| 2c | `AGENTS.md` with safe commands and forbidden actions | yes | project/AGENTS.md, `## Safe commands` and `## Forbidden actions`; checker P3-P5 PASS |
+| 3a | CI | no | no `.github/workflows/` or other CI file in project/ |
+| 3b | Logging an agent can read | no | only validation errors are one line (`error: ...`); other failures are full tracebacks (evidence/07_review_checks.txt); no logging module |
+| 3c | Security safeguards | no | input validation only for R1 and R4; no secret scanning, no dependency audit |
+| 3d | Review gate before merge | no | AGENTS.md forbids merging, but no branch protection or required review is set up that I can show |
 
 ### 7.2 The level and the missing evidence
 
-**Level:** (0, 1, 2 or 3 — by the 80% rule)
+**Level:** 0
 
 **Missing evidence for the next level:**
 
-<!-- Name the rows and what would have to exist. -->
--
+- 1b: a ruff configuration (for example `[tool.ruff]` in a `pyproject.toml` or a `ruff.toml`) and `ruff check .` passing with exit code 0.
+- 1d: pinned versions in requirements-dev.txt, e.g. `pytest==9.2.0` and `ruff==0.17.6` (the versions I installed).
+- With 1b and 1d fixed, rows 1a-1d are 4 of 4 and Level 1 is reached; Level 2 would then also need 2b (a venv step in the README and a pytest config so bare `pytest` works).
 
 ---
 
