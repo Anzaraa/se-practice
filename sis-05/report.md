@@ -331,18 +331,19 @@ At least five risks, at least two `confirmed`. **Component:** a path in `project
 
 | ID | Category | Cause → event → consequence | Component | Evidence | Status | L | I | Score | Mitigation | Owner | Verification plan |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| R1 | | | | | | | | | | | |
-| R2 | | | | | | | | | | | |
-| R3 | | | | | | | | | | | |
-| R4 | | | | | | | | | | | |
-| R5 | | | | | | | | | | | |
+| R1 | correctness | no check that percentages add up to 100 (or exact values to the amount) → a user types 50,30 → part of the expense is assigned to nobody and balances are wrong | `splitter/splitting.py` (`_split_percent`, `_split_exact`); `splitter/cli.py` add | evidence/05_percent_80.txt: 50,30 accepted, A 50.00 / B -30.00, 20 lost | confirmed | 2 | 3 | 6 | check the sum before saving; reject with a one-line error | Anzara Nurbek | `test_R1_...` fails before the fix and passes after |
+| R2 | correctness | `add` never checks mode or values → an expense without `--values` (or with an unknown mode) is saved → every later `balance` crashes until the JSON is edited by hand | `splitter/cli.py` lines 29-40 | evidence/07_review_checks.txt: "Added: x 50.00", then `TypeError` twice | confirmed | 2 | 2 | 4 | validate mode and required values before saving | Anzara Nurbek | a test that adds `--mode exact` without values and expects exit 2 |
+| R3 | security | `load_expenses()` does not handle invalid JSON → the file gets corrupted → every command shows a traceback | `splitter/storage.py` lines 12-13 | evidence/07_review_checks.txt: `JSONDecodeError` traceback on `list` | confirmed | 1 | 2 | 2 | catch the error, print one line; atomic save | Anzara Nurbek | a test with a corrupt file expecting exit 2 and no traceback |
+| R4 | correctness | `zip(people, values)` stops at the shorter list → fewer values than people → a person silently drops out of the split | `splitter/splitting.py` lines 15, 19 | evidence/07_review_checks.txt: `--people Aru,Dana,Timur --values 60,40`, Timur missing | confirmed | 2 | 3 | 6 | reject when the number of values differs from the number of people | Anzara Nurbek | `test_R4_...` fails before the fix and passes after |
+| R5 | dependency | dev tools have no versions → a new ruff or pytest release → lint or tests change result with no code change | `requirements-dev.txt` | `cat requirements-dev.txt`: `pytest`, `ruff`, no versions | confirmed | 2 | 1 | 2 | pin versions (pytest==9.2.0, ruff==0.17.6) | Anzara Nurbek | `pip install -r requirements-dev.txt` then `ruff --version` |
+| R6 | agent operations | README examples have no `--file` → an agent or user copies them → the real `expenses.json` is changed | `README.md` lines 17-20 | `grep -n "python -m splitter" README.md`: no `--file` | confirmed | 2 | 2 | 4 | add `--file demo.json` to the README examples | Anzara Nurbek | grep README for `--file` |
 
 ### 6.2 The top two for action
 
 Two confirmed risks, highest score first, each with the evidence that justifies its score.
 
-1. **R?** —
-2. **R?** —
+1. **R1** — score 6 (L 2 × I 3): confirmed in evidence/05_percent_80.txt; a typo in the percentages is a common input mistake (L 2), and the result is wrong money with no error shown (I 3).
+2. **R4** — score 6 (L 2 × I 3): confirmed in evidence/07_review_checks.txt; a missing value for one person is a plausible typo (L 2), and that person silently pays nothing (I 3).
 
 ---
 
