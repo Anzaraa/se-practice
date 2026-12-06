@@ -1,0 +1,34 @@
+' diagrams/after.puml — modules of the final code
+@startuml
+title After: data, rules, filter and UI apart
+package "UI" {
+  component "App.tsx" as App
+  component "components/FilterPanel.tsx" as FilterPanel
+  component "components/RoomCard.tsx" as RoomCard
+  component "components/RoomSchedule.tsx" as RoomSchedule
+  component "components/TimeField.tsx" as TimeField
+  component "components/VerdictPanel.tsx" as VerdictPanel
+}
+component "rooms.ts\nRoom, ROOMS (7 rooms)" as Rooms
+component "filter.ts\nfilterRooms() F1 F2" as Filter
+component "booking.ts\ncanBook() AC1-AC5\ncheckRoom() F3 F5\nexplainRoom() AC6" as Booking
+component "time.ts\nfmt(), parseTime()" as Time
+component "main.tsx" as Main
+
+Main --> App
+App --> Rooms : ROOMS
+App --> Filter : filterRooms()
+App --> Booking : checkRoom(), explainRoom()
+App --> Time : parseTime()
+App --> FilterPanel
+App --> RoomCard
+App --> RoomSchedule
+App --> TimeField
+App --> VerdictPanel
+RoomCard --> Rooms : Room type
+RoomSchedule --> Rooms : Room type
+RoomSchedule --> Time : fmt()
+Filter --> Rooms : Room type
+Booking --> Rooms : Room type
+Booking --> Time : fmt()
+@enduml

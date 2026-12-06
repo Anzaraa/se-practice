@@ -1,0 +1,22 @@
+' diagrams/before.puml — modules of the starting point (week-08, baseline 5a0a2b7)
+@startuml
+title Before: week-08 starting point
+component "main.tsx" as Main
+component "App.tsx\n(RoomCard, VerdictPanel,\nform state, toggleBlock,\nBOOKINGS.filter x2)" as App
+component "availability.ts\ncheckAvailability()\nfmt(), parseTime()" as Availability
+component "booking.ts\ncanBook()" as Booking
+component "data.ts\nROOMS, BOOKINGS" as Data
+component "types.ts\nRoom, Booking, Verdict" as Types
+component "booking.test.ts\n31 tests" as Tests
+
+Main --> App
+App --> Data : ROOMS, BOOKINGS
+App --> Availability : checkAvailability(), fmt(), parseTime()
+App --> Booking : canBook()
+App --> Types
+Availability --> Types
+Data --> Types
+Tests --> Booking
+note right of Availability : AC1-AC4 decided a second time
+note bottom of App : room data held in useState,\nbookings picked by roomId in the UI
+@enduml

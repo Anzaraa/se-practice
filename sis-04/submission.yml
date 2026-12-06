@@ -1,0 +1,55 @@
+# SIS #04 — the declaration. FACTS ONLY: every explanation stays in report.md.
+#
+# Fill this in LAST, after your final run of the checker, then validate it:
+#     python tests/check_sis.py
+#     python tests/validate_submission.py
+#
+# Your checker numbers are re-run by the instructor at the head of your pull request.
+# Numbers that do not match what that commit produces cost the whole workflow criterion.
+# A FAIL you report honestly — here and under known_fails — costs nothing extra.
+#
+# Format rules: two spaces for indentation, never tabs. Leave the keys exactly as they are.
+
+schema: 1
+assignment: "sis-04"            # do not edit
+
+student:
+  name: "Anzara Nurbek"
+  student_id: "24B031941"
+  group: "SE-Monday, 16:00-19:00"
+  github: "Anzaraa"
+
+assistant:
+  tool: "Claude.ai"
+  model: "Claude Opus 5.5"
+
+project:
+  start_from: "week-08"
+  baseline_commit: "5a0a2b7"
+  language: "ts"
+  vitest: "3.2.7"
+
+counts:
+  rooms: 7
+  tests_original: 31
+  tests_final: 50
+  risks: 6
+  exchanges: 3
+
+checker:
+  pass: 33
+  fail: 0
+  error: 0
+  commit: "f6ef66d"
+  known_fails: []
+
+review_findings:
+  - "Risk 5 (App.tsx toggleBlock): the assistant guessed it mutates the imported ROOMS; the code uses prev.map with a copy, so I rewrote the risk from the code"
+  - "AC4 / risk 1: the assistant's plan step 7 kept checkAvailability in availability.ts for messages, a second copy of AC1-AC4 that already lacked start >= 0; I removed it and added explainRoom, guarded by the AC6 test"
+  - "B1-B6: my Week 08 tests already used B1-B11 for other boundaries; I renamed them to W08B1-W08B11 (titles only, git diff checked) so the new B1-B6 do not clash"
+
+honesty:
+  baseline_unchanged: yes
+  runs_unedited: yes
+  no_invented_metrics: yes
+  ai_usage_disclosed: yes
