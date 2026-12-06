@@ -496,12 +496,9 @@ git rm src/availability.ts src/data.ts src/types.ts
 
 ## 9. Checker results and known fails
 
-<!-- Every check still FAIL or ERROR in your last run of python tests/check_sis.py, and why.
-     The same IDs go in submission.yml known_fails. None left? Write: none. -->
-
 | Check | Why it still fails |
 | --- | --- |
-| (write here) | (write here) |
+| none | All 33 checks pass in my last run of python tests/check_sis.py. A7 failed in the run before because app/node_modules existed on my disk (never committed, it is in .gitignore); I deleted the folder and re-ran the checker |
 
 ## 10. AI reflection (Task 6)
 
