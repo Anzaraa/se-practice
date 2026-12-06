@@ -656,24 +656,123 @@ index 0000000..e98113f
 The real output of the final test run (and any other check you ran):
 
 ```text
-(paste here)
+$ python -m pytest -v
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\Huawei\AppData\Local\Programs\Python\Python312\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\Huawei\se-practice\sis-05\project
+collecting ... collected 9 items
+
+tests/test_R1_split_sums.py::test_R1_percent_not_100_is_rejected PASSED  [ 11%]
+tests/test_R1_split_sums.py::test_R1_exact_not_equal_to_amount_is_rejected PASSED [ 22%]
+tests/test_R1_split_sums.py::test_R1_correct_percent_is_still_accepted PASSED [ 33%]
+tests/test_R4_values_count.py::test_R4_fewer_values_than_people_is_rejected PASSED [ 44%]
+tests/test_R4_values_count.py::test_R4_more_values_than_people_is_rejected PASSED [ 55%]
+tests/test_splitting.py::test_equal_split PASSED                         [ 66%]
+tests/test_splitting.py::test_percent_split PASSED                       [ 77%]
+tests/test_splitting.py::test_exact_split PASSED                         [ 88%]
+tests/test_splitting.py::test_balances_and_settle PASSED                 [100%]
+
+============================== 9 passed in 0.06s ==============================
+
+$ ruff check .
+UP031 Use format specifiers instead of percent format
+  --> splitter\cli.py:47:15
+   |
+45 |         expenses.append(expense)
+46 |         save_expenses(expenses, args.file)
+47 |         print("Added: %s %.2f paid by %s" % (args.description, args.amount, args.payer))
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+48 |     elif args.command == "list":
+49 |         if not expenses:
+   |
+help: Replace with format specifiers
+   |
+46 |         save_expenses(expenses, args.file)
+   -         print("Added: %s %.2f paid by %s" % (args.description, args.amount, args.payer))
+47 +         print("Added: {} {:.2f} paid by {}".format(args.description, args.amount, args.payer))
+48 |     elif args.command == "list":
+   |
+note: This is an unsafe fix and may change runtime behavior
+
+UP031 Use format specifiers instead of percent format
+  --> splitter\cli.py:52:19
+   |
+50 |             print("No expenses yet.")
+51 |         for n, e in enumerate(expenses, 1):
+52 |             print("%d. %s - %.2f paid by %s, split %s between %s"
+   |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+53 |                   % (n, e["description"], e["amount"], e["payer"], e.get("mode", "equal"),
+54 |                      ", ".join(e["people"])))
+   |
+help: Replace with format specifiers
+
+UP031 Use format specifiers instead of percent format
+  --> splitter\cli.py:58:19
+   |
+56 |         balances = compute_balances(expenses)
+57 |         for person, b in sorted(balances.items()):
+58 |             print("%-10s %8.2f" % (person, b))
+   |                   ^^^^^^^^^^^^^
+59 |         print()
+60 |         for debtor, creditor, amount in settle(balances):
+   |
+help: Replace with format specifiers
+
+UP031 Use format specifiers instead of percent format
+  --> splitter\cli.py:61:19
+   |
+59 |         print()
+60 |         for debtor, creditor, amount in settle(balances):
+61 |             print("%s pays %s %.2f" % (debtor, creditor, amount))
+   |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+62 |     else:
+63 |         parser.print_help()
+   |
+help: Replace with format specifiers
+   |
+60 |         for debtor, creditor, amount in settle(balances):
+   -             print("%s pays %s %.2f" % (debtor, creditor, amount))
+61 +             print("{} pays {} {:.2f}".format(debtor, creditor, amount))
+62 |     else:
+   |
+note: This is an unsafe fix and may change runtime behavior
+
+Found 4 errors.
+2 unsafe fixes available with `--fix --unsafe-fixes`.
+
+$ python -m splitter --file demo.json add groceries 90 --payer Aru --people Aru,Dana,Timur
+Added: groceries 90.00 paid by Aru
+$ python -m splitter --file demo.json add lunch 100 --payer Aru --people Aru,Dana --mode percent --values 50,30
+error: percent values add up to 80.00, expected 100.00
+$ python -m splitter --file demo.json balance
+Aru           60.00
+Dana         -30.00
+Timur        -30.00
+
+Dana pays Aru 30.00
+Timur pays Aru 30.00
 ```
 
 Tests and checks I did not run, and why:
-
-<!-- Write below this line. "None" only if it is true. -->
+- `ruff check .` was run but still fails (exit 1): the same 4 UP031 warnings in `splitter/cli.py` as at baseline (evidence/10_final_ruff.txt); I did not fix them, they are style only.
+- Note: the first final ruff run showed a new I001 (import block formatting) in `splitter/cli.py`, caused by my R1 edit; I added the missing blank line and re-ran ruff, which is back to the 4 baseline UP031 warnings.
+- No test for R2 (missing values / unknown mode is still saved), R3 (corrupt file), R5, R6: not mitigated, so not tested.
+- No CI run: the project has no CI.
+- Not run on Linux/macOS or other Python versions: only Windows, Python 3.12.10.
+- No type check (mypy is not set up in the project).
+- Plain `pytest` (without `python -m`) not re-run: it still fails with ModuleNotFoundError, see weakness 2.
 
 ### 8.4 Updated scores and what remains
 
 | ID | L before | I before | Score before | L after | I after | Score after | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| | | | | | | | |
-| | | | | | | | |
+| R1 | 2 | 3 | 6 | 1 | 3 | 3 | test_R1 failed before the fix (evidence/08_R1_before.txt) and passes after (08_R1_after.txt); final run: `--values 50,30` gives `error: percent values add up to 80.00, expected 100.00` and nothing is saved (evidence/10_final_run.txt) |
+| R4 | 2 | 3 | 6 | 1 | 3 | 3 | test_R4 failed before the fix (evidence/09_R4_before.txt) and passes after (09_R4_after.txt); fewer or more values than people now gives `error: ...` with exit code 2 |
 
 **Remaining limitations and trade-offs:**
 
-<!-- Write below this line -->
-
+L drops to 1 because a wrong percentage sum or a wrong number of values is now rejected before saving. I stays 3 for both: expenses saved before the fix are not re-checked, so if an old record is wrong, real money is still lost or a person still drops out silently, not only a cent from the 0.01 tolerance. The 0.01 tolerance also accepts totals like 99.995%. R2 (missing values or unknown mode still saved), R3 (corrupt file), R5 (unpinned versions) and R6 (README without --file) are not mitigated. Trade-off: `add` is now stricter, so an input that used to be accepted, like 50,30, is now refused with an error.
 ---
 
 ## 9. Tasks 8–9 — background-agent safeguards and the release decision
