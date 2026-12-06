@@ -5,7 +5,7 @@ import sys
 
 from splitter.balances import compute_balances, settle
 from splitter.storage import DEFAULT_FILE, load_expenses, save_expenses
-
+from splitter.validation import validate_expense
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="splitter", description="Split shared expenses.")
@@ -36,6 +36,11 @@ def main(argv=None):
         }
         if args.values:
             expense["values"] = args.values.split(",")
+        try:
+            validate_expense(expense)
+        except ValueError as err:
+            print(f"error: {err}", file=sys.stderr)
+            return 2
         expenses.append(expense)
         save_expenses(expenses, args.file)
         print("Added: %s %.2f paid by %s" % (args.description, args.amount, args.payer))
