@@ -1,7 +1,5 @@
 import type { Booking, Room, Verdict } from "./types";
-
-const MAX_BOOKING_MINUTES = 120;
-const DAY_END = 1440;
+import { findProblems } from "./rules";
 
 /**
  * AC1: 0 ≤ start < end ≤ 1440 and start must be after current time.
@@ -9,6 +7,7 @@ const DAY_END = 1440;
  * AC3: Reject when the selected room is blocked.
  * AC4: Reject overlap with existing bookings; touching endpoints are allowed.
  * AC5: Pure check — never mutates bookings.
+ * The rule itself lives in rules.ts (shared with canBook); this function only words it.
  */
 export function checkAvailability(
   roomId: string,
@@ -19,46 +18,50 @@ export function checkAvailability(
   bookings: Booking[]
 ): Verdict {
   const reasons: string[] = [];
-
-  // AC1 — interval validity
-  if (!Number.isFinite(start) || !Number.isFinite(end)) {
-    reasons.push("Start and end times are required.");
-  } else {
-    if (end > DAY_END) {
-      reasons.push("End time cannot be later than 24:00.");
-    }
-    if (start >= end) {
-      reasons.push("Start time must be earlier than end time.");
-    }
-    if (start <= currentTime && start < end) {
-      reasons.push("Start time must be after the current time.");
-    }
-  }
-
-  // AC2 — max duration
-  if (Number.isFinite(start) && Number.isFinite(end) && end - start > MAX_BOOKING_MINUTES) {
-    reasons.push("Bookings may not exceed 120 minutes.");
-  }
-
-  // AC3 — blocked room
   const room = rooms.find((r) => r.id === roomId);
-  if (!room) {
-    reasons.push("Please select a room.");
-  } else if (room.blocked) {
-    reasons.push(`"${room.name}" is currently blocked and cannot be booked.`);
-  }
 
-  // AC4 — overlap (touching endpoints allowed)
-  if (room && !room.blocked && start < end && start >= 0 && end <= DAY_END) {
-    const conflicts = bookings.filter(
-      (b) => b.roomId === roomId && start < b.end && end > b.start
-    );
-    for (const c of conflicts) {
-      reasons.push(
-        `Overlaps existing booking by ${c.bookedBy} (${fmt(c.start)}–${fmt(c.end)}).`
-      );
+  const problems = findProblems({
+    start,
+    end,
+    now: currentTime,
+    blocked: room?.blocked ?? false,
+    bookings: room ? bookings.filter((b) => b.roomId === roomId) : [],
+  });
+
+  for (const p of problems) {
+    switch (p.kind) {
+      case "missing-times":
+        reasons.push("Start and end times are required.");
+        break;
+      case "before-day-start":
+        reasons.push("Start time cannot be before 00:00.");
+        break;
+      case "after-day-end":
+        reasons.push("End time cannot be later than 24:00.");
+        break;
+      case "not-before-end":
+        reasons.push("Start time must be earlier than end time.");
+        break;
+      case "now-missing":
+        reasons.push("Current time is required.");
+        break;
+      case "in-past":
+        reasons.push("Start time must be after the current time.");
+        break;
+      case "too-long":
+        reasons.push("Bookings may not exceed 120 minutes.");
+        break;
+      case "blocked":
+        reasons.push(`"${room?.name}" is currently blocked and cannot be booked.`);
+        break;
+      case "overlap":
+        reasons.push(
+          `Overlaps existing booking by ${p.booking.bookedBy} (${fmt(p.booking.start)}–${fmt(p.booking.end)}).`
+        );
+        break;
     }
   }
+  if (!room) reasons.push("Please select a room.");
 
   return reasons.length === 0 ? { kind: "available" } : { kind: "unavailable", reasons };
 }
