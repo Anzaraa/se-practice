@@ -47,7 +47,7 @@ checker:
   pass: 31
   fail: 0
   error: 0
-  commit: f071d71
+  commit: 71e7bd3
   known_fails: []
 
 review_findings:
