@@ -132,8 +132,7 @@ export function checkOutput(output: unknown, input: ExplainInput): string | null
   const negative = SAYS_UNAVAILABLE.test(body);
   const positive = SAYS_AVAILABLE.test(body.replace(new RegExp(SAYS_UNAVAILABLE.source, "gi"), " "));
   if (input.isAvailable && (negative || !positive)) return null;
-  if (!input.isAvailable && !negative) return null;
-
+  if (!input.isAvailable && (!negative || positive)) return null; // V1: no "available" claim either
   const allowed = new Set([pad(input.start), pad(input.end)]);
   for (const t of body.match(ANY_TIME) ?? []) {
     if (!allowed.has(pad(t))) return null; // a time the request does not contain = invented

@@ -181,3 +181,15 @@ describe('F1-F2: the checker stays authoritative and the output is checked', () 
     expect(result.explanation).not.toMatch(/13:15/);
   });
 });
+
+describe('V1: regression test for the review finding', () => {
+  test('V1 F2: an unavailable answer that also claims the room is available is replaced by the fallback', async () => {
+    const contradicts: ExplainAdapter = {
+      name: 'contradicts itself',
+      explain: async () => ({ explanation: 'The room is unavailable, but it is available for you.' }),
+    };
+    const result = await explainAvailability(contractInput(request(630, 690)), contradicts);
+    expect(result.status).toBe('fallback');
+    expect(result.explanation).not.toMatch(/available for you/);
+  });
+});
