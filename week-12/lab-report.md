@@ -100,14 +100,17 @@ How each build will **show** the criterion: the field, the message, the rule.
 
 | Part | File in `app/` (and function) | What it does |
 | --- | --- | --- |
-| Validation | | |
-| Availability calculation | | |
-| UI display | | |
+| Validation | `src/contract/validate.ts` — `validateRequest()`, `parseClock()` | rule 1: reads start/now as HH:MM, duration must be a whole number > 0 and end ≤ 24:00, else `invalid_time` |
+| Availability calculation | `src/contract/decide.ts` — `decide()`, `checkRequest()` | rules 2–6 in the §3.3 order (`past_time`, `too_long`, `room_blocked`, `overlap`, `available`); pure, only reads the frozen bookings in `src/contract/data.ts` |
+| UI display | `src/ContractChecker.tsx` — `ContractChecker` | the four inputs, the result panel (isAvailable, reasonCode, message as plain text) and the read-only list of B1 and B2 |
 
 ### 4.2 How to run it
 
 ```text
-(paste here)
+cd week-12/app
+npm install
+npx vitest run     # 3 files, 65 tests passed (47 old + 18 new)
+npm run dev        # http://localhost:5173
 ```
 
 ### 4.3 The implementation prompt and the answer
@@ -116,14 +119,446 @@ What you sent, exactly (the deck's prompt with `[environment]` replaced, and the
 it):
 
 ```text
-(paste here)
+Act as a software engineering assistant. Implement the Smart Campus availability contract in my local Smart Campus project (React + TypeScript, Vite, Vitest) in week-12/app. Keep all six acceptance criteria unchanged. Use fictional data only. Separate deterministic booking rules from presentation. Explain limitations and provide tests. Do not invent successful test results.
+## 3. The common contract
+
+The deck's scenario (slide 12): **one fictional campus room with a fixed set of existing bookings.
+A student selects a future start time and a duration. The system returns Available or Unavailable
+with a clear reason.** No real personal data, no login, no payment, no production database. The
+*Explain availability* feature of Week 11 is **not required**. It may stay in your project.
+
+### 3.1 The fixed data
+
+```text
+Room:            Room A-101 (fictional)
+Bookings:        B1 10:00-11:00    B2 14:00-15:00     (the same day as the request)
+Current time:    09:00 for every test case (an input on the page, so the tests do not depend
+                 on the clock)
+Room status:     blocked = no, unless a case says yes
+```
+
+Your Week 10–11 page already has B1 and a current-time field. **Add B2.** It makes T7 possible.
+
+### 3.2 Inputs and outputs (deck slide 24)
+
+| Field | Direction | Type and allowed values |
+| --- | --- | --- |
+| `start` | input | a time `HH:MM`, the same day |
+| `durationMinutes` | input | a whole number of minutes |
+| `roomBlocked` | input | yes / no |
+| `now` | input | a time `HH:MM` (09:00 in the tests) |
+| `bookings` | input | the fixed list of §3.1, never changed by a check |
+| `isAvailable` | output | true / false |
+| `reasonCode` | output | one of the six codes below |
+| `message` | output | the sentence the student sees |
+
+Keep the field names and the codes **spelled exactly as here** in both builds, even where a builder
+or a language would rename them. A renamed code is a different contract.
+
+### 3.3 The rules, in this order, and the six reason codes
+
+These are Week 11's codes, with the request given as a start and a duration (end = start + duration):
+
+| Order | Rule | `reasonCode` | Example `message` |
+| --- | --- | --- | --- |
+| 1 | the duration is not a whole number, or is 0 or less, or the end is after 24:00 | `invalid_time` | Enter a duration from 1 to 120 minutes. |
+| 2 | the start is not after the current time | `past_time` | Choose a start time later than now. |
+| 3 | the duration is more than 120 minutes | `too_long` | A booking can last at most 120 minutes. |
+| 4 | the room is blocked | `room_blocked` | Room A-101 is blocked. |
+| 5 | it overlaps a booking: `start < booking.end` and `end > booking.start` | `overlap` | Overlaps the booking 10:00-11:00. |
+| 6 | none of the above | `available` | Room A-101 is available 11:30-12:30. |
+
+The messages are examples: word yours as you like, but they must be clear (SC6). The codes and the
+order are fixed. A booking that only **touches** another one (ends at 14:00 when B2 starts at
+14:00) does not overlap.
+
+### 3.4 The shared acceptance criteria (deck slide 13)
+
+The deck numbers these AC1–AC6. Your project's suite already uses AC1–AC6 for Week 10's contract,
+in a different order, so this lab calls the shared criteria **SC1–SC6**. The text is the deck's:
+
+```text
+SC1 Start time must be in the future.
+SC2 Duration must be greater than zero and at most 120 minutes.
+SC3 Overlapping bookings are unavailable.
+SC4 Blocked room is unavailable.
+SC5 Display a clear decision without changing existing bookings.
+SC6 Invalid input receives understandable feedback.
+```
+
+### 3.5 The eight cases (deck slide 27)
+
+Every case uses the fixed data of §3.1 (now 09:00, B1 and B2, not blocked unless stated):
+
+| ID | Case | Input | Expected |
+| --- | --- | --- | --- |
+| T1 | valid free interval | 11:30, 60 min | Available · `available` |
+| T2 | overlap with an existing booking | 10:30, 60 min | Unavailable · `overlap` |
+| T3 | blocked room | 11:30, 60 min, blocked = yes | Unavailable · `room_blocked` |
+| T4 | duration = 0 | 11:30, 0 min | validation error · `invalid_time` |
+| T5 | duration = 121 minutes | 11:30, 121 min | validation error · `too_long` |
+| T6 | past start time | 08:00, 30 min | validation error · `past_time` |
+| T7 | adjacent, non-overlapping interval | 13:00, 60 min (ends when B2 starts) | Available · `available` |
+| T8 | booking data unchanged after checks | run T1–T7, then look at the bookings | still exactly B1 and B2 · `unchanged` |
+
+Copy the **Input** and **Expected** columns into §6 of the worksheet **before you build anything**
+(deck slide 24: "prepare a common set of test inputs before implementation"). The checker compares
+your expected column with this table.
 ```
 
 The assistant's answer, pasted unedited (its description of each changed file is enough if the code
 is long):
 
 ```text
-(paste here)
+I'll add the Week 12 contract as new files and leave the Week 10–11 modules (rules.ts, booking.ts, availability.ts, explain.ts) untouched. That way their 47 tests keep testing the same code, and no existing booking rule changes.
+
+Plan: the three parts are kept apart
+
+Validation: src/contract/validate.ts. Rule 1 (invalid_time) and parsing of the inputs.
+Availability calculation: src/contract/decide.ts. Rules 2–6 in the §3.3 order. Pure: it reads the bookings and never writes them.
+UI display: src/ContractChecker.tsx. Inputs and the result panel. It shows text only and uses no innerHTML.
+Supporting files: src/contract/data.ts (fixed data, codes), src/contract/contract.test.ts (T1–T8 plus edge cases), src/App.tsx (now renders the checker).
+
+1. src/contract/data.ts (new)
+
+ts
+// Week 12 contract (README §3). Fictional data only, no real people.
+export type ReasonCode =
+  | "invalid_time"
+  | "past_time"
+  | "too_long"
+  | "room_blocked"
+  | "overlap"
+  | "available";
+
+export interface ContractBooking {
+  readonly id: string;
+  readonly start: number; // minutes after 00:00
+  readonly end: number;
+}
+
+export const ROOM_NAME = "Room A-101";
+export const MAX_DURATION = 120;
+export const DAY_END = 24 * 60;
+
+// Frozen: a check cannot change the bookings (SC5, T8).
+export const CONTRACT_BOOKINGS: readonly ContractBooking[] = Object.freeze([
+  Object.freeze({ id: "B1", start: 10 * 60, end: 11 * 60 }),
+  Object.freeze({ id: "B2", start: 14 * 60, end: 15 * 60 }),
+]);
+
+2. src/contract/validate.ts (new): validation
+
+ts
+import { DAY_END } from "./data";
+
+export interface RawRequest {
+  start: string; // "HH:MM"
+  durationMinutes: string; // as typed by the student
+  now: string; // "HH:MM"
+}
+
+export type Validation =
+  | { ok: true; start: number; durationMinutes: number; end: number; now: number }
+  | { ok: false; reasonCode: "invalid_time" };
+
+/** "HH:MM" -> minutes after 00:00, or NaN when unreadable */
+export function parseClock(value: string): number {
+  const m = /^(\d{2}):(\d{2})$/.exec(value.trim());
+  if (!m) return NaN;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h > 23 || min > 59) return NaN;
+  return h * 60 + min;
+}
+
+/** Rule 1 of §3.3: a whole duration above 0 that does not end after 24:00. */
+export function validateRequest(raw: RawRequest): Validation {
+  const start = parseClock(raw.start);
+  const now = parseClock(raw.now);
+  const text = raw.durationMinutes.trim();
+  const duration = text === "" ? NaN : Number(text);
+
+  if (Number.isNaN(start) || Number.isNaN(now)) return { ok: false, reasonCode: "invalid_time" };
+  if (!Number.isInteger(duration) || duration <= 0) return { ok: false, reasonCode: "invalid_time" };
+  const end = start + duration;
+  if (end > DAY_END) return { ok: false, reasonCode: "invalid_time" };
+
+  return { ok: true, start, durationMinutes: duration, end, now };
+}
+
+3. src/contract/decide.ts (new): availability calculation
+
+ts
+import { MAX_DURATION, ROOM_NAME, type ContractBooking, type ReasonCode } from "./data";
+import { validateRequest, type RawRequest } from "./validate";
+
+export interface CheckInput extends RawRequest {
+  roomBlocked: boolean;
+  bookings: readonly ContractBooking[];
+}
+
+export interface CheckResult {
+  isAvailable: boolean;
+  reasonCode: ReasonCode;
+  message: string;
+}
+
+/** minutes after 00:00 -> "HH:MM" */
+export function fmtClock(min: number): string {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+/** Rules 2-6 of §3.3, in this order. Pure: reads the bookings, never writes them. */
+export function decide(
+  start: number,
+  end: number,
+  durationMinutes: number,
+  now: number,
+  roomBlocked: boolean,
+  bookings: readonly ContractBooking[]
+): { reasonCode: Exclude<ReasonCode, "invalid_time">; booking?: ContractBooking } {
+  if (start <= now) return { reasonCode: "past_time" };
+  if (durationMinutes > MAX_DURATION) return { reasonCode: "too_long" };
+  if (roomBlocked) return { reasonCode: "room_blocked" };
+  const hit = bookings.find((b) => start < b.end && end > b.start); // touching is not overlap
+  if (hit) return { reasonCode: "overlap", booking: hit };
+  return { reasonCode: "available" };
+}
+
+/** The whole contract: validation first, then the rules, then the message. */
+export function checkRequest(input: CheckInput): CheckResult {
+  const v = validateRequest(input);
+  if (!v.ok) {
+    return {
+      isAvailable: false,
+      reasonCode: "invalid_time",
+      message: "Enter a whole duration of at least 1 minute that ends by 24:00, and valid start and current times.",
+    };
+  }
+
+  const d = decide(v.start, v.end, v.durationMinutes, v.now, input.roomBlocked, input.bookings);
+  const messages: Record<Exclude<ReasonCode, "invalid_time">, string> = {
+    past_time: `Choose a start time later than now (${fmtClock(v.now)}).`,
+    too_long: `A booking can last at most ${MAX_DURATION} minutes.`,
+    room_blocked: `${ROOM_NAME} is blocked.`,
+    overlap: d.booking
+      ? `Overlaps the booking ${fmtClock(d.booking.start)}-${fmtClock(d.booking.end)}.`
+      : "Overlaps an existing booking.",
+    available: `${ROOM_NAME} is available ${fmtClock(v.start)}-${fmtClock(v.end)}.`,
+  };
+
+  return {
+    isAvailable: d.reasonCode === "available",
+    reasonCode: d.reasonCode,
+    message: messages[d.reasonCode],
+  };
+}
+
+4. src/ContractChecker.tsx (new): UI display
+
+tsx
+import { useMemo, useState } from "react";
+import { CONTRACT_BOOKINGS, ROOM_NAME } from "./contract/data";
+import { checkRequest, fmtClock } from "./contract/decide";
+
+const inputClass =
+  "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400";
+
+export default function ContractChecker() {
+  const [now, setNow] = useState("09:00");
+  const [start, setStart] = useState("11:30");
+  const [duration, setDuration] = useState("60");
+  const [roomBlocked, setRoomBlocked] = useState(false);
+
+  const result = useMemo(
+    () =>
+      checkRequest({ start, durationMinutes: duration, now, roomBlocked, bookings: CONTRACT_BOOKINGS }),
+    [start, duration, now, roomBlocked]
+  );
+
+  return (
+    <div className="min-h-screen bg-slate-50 px-4 py-6 sm:py-10">
+      <div className="mx-auto w-full max-w-3xl space-y-6">
+        <header>
+          <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">Smart Campus — {ROOM_NAME}</h1>
+          <p className="text-sm text-slate-500">
+            Enter a start time and a duration. Fictional data only.
+          </p>
+        </header>
+
+        <div className="grid gap-6 md:grid-cols-2">
+          <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
+            <label className="block text-sm font-medium text-slate-600">
+              Current time (now)
+              <input type="time" value={now} onChange={(e) => setNow(e.target.value)} className={inputClass} />
+            </label>
+            <label className="block text-sm font-medium text-slate-600">
+              Start
+              <input type="time" value={start} onChange={(e) => setStart(e.target.value)} className={inputClass} />
+            </label>
+            <label className="block text-sm font-medium text-slate-600">
+              Duration (minutes)
+              <input
+                type="text"
+                inputMode="numeric"
+                value={duration}
+                onChange={(e) => setDuration(e.target.value)}
+                className={inputClass}
+              />
+            </label>
+            <label className="flex items-center gap-2 text-sm font-medium text-slate-600">
+              <input type="checkbox" checked={roomBlocked} onChange={(e) => setRoomBlocked(e.target.checked)} />
+              Room blocked
+            </label>
+          </section>
+
+          <section className="space-y-4">
+            <div
+              aria-live="polite"
+              className={[
+                "rounded-xl border p-4",
+                result.isAvailable ? "border-emerald-200 bg-emerald-50" : "border-rose-200 bg-rose-50",
+              ].join(" ")}
+            >
+              <p className={["text-lg font-semibold", result.isAvailable ? "text-emerald-800" : "text-rose-800"].join(" ")}>
+                {result.isAvailable ? "Available" : "Unavailable"}
+              </p>
+              <dl className="mt-2 space-y-1 text-sm text-slate-700">
+                <div>
+                  <dt className="inline font-medium">isAvailable: </dt>
+                  <dd className="inline">{String(result.isAvailable)}</dd>
+                </div>
+                <div>
+                  <dt className="inline font-medium">reasonCode: </dt>
+                  <dd className="inline"><code>{result.reasonCode}</code></dd>
+                </div>
+                <div>
+                  <dt className="inline font-medium">message: </dt>
+                  <dd className="inline">{result.message}</dd>
+                </div>
+              </dl>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-700">
+                Existing bookings (read only)
+              </h2>
+              <ul className="mt-2 space-y-1 text-sm text-slate-700">
+                {CONTRACT_BOOKINGS.map((b) => (
+                  <li key={b.id}>
+                    {b.id} · {fmtClock(b.start)}–{fmtClock(b.end)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+5. src/App.tsx (replace the whole file)
+
+tsx
+import ContractChecker from "./ContractChecker";
+
+// Week 12: the page shows the §3 contract checker.
+// The Week 10-11 modules (rules.ts, booking.ts, availability.ts, explain.ts) stay in src/ with their tests.
+export default function App() {
+  return <ContractChecker />;
+}
+
+6. src/contract/contract.test.ts (new)
+
+ts
+import { describe, expect, it } from "vitest";
+import { CONTRACT_BOOKINGS } from "./data";
+import { checkRequest } from "./decide";
+
+const SNAPSHOT = JSON.stringify(CONTRACT_BOOKINGS);
+const run = (start: string, durationMinutes: string, roomBlocked = false) =>
+  checkRequest({ start, durationMinutes, now: "09:00", roomBlocked, bookings: CONTRACT_BOOKINGS });
+
+describe("Week 12 contract: T1-T8", () => {
+  it("T1 11:30, 60 -> available", () => {
+    const r = run("11:30", "60");
+    expect(r.isAvailable).toBe(true);
+    expect(r.reasonCode).toBe("available");
+  });
+  it("T2 10:30, 60 -> overlap with B1", () => {
+    const r = run("10:30", "60");
+    expect(r.isAvailable).toBe(false);
+    expect(r.reasonCode).toBe("overlap");
+    expect(r.message).toContain("10:00-11:00");
+  });
+  it("T3 11:30, 60, blocked -> room_blocked", () => {
+    expect(run("11:30", "60", true).reasonCode).toBe("room_blocked");
+  });
+  it("T4 11:30, 0 -> invalid_time", () => {
+    expect(run("11:30", "0").reasonCode).toBe("invalid_time");
+  });
+  it("T5 11:30, 121 -> too_long", () => {
+    expect(run("11:30", "121").reasonCode).toBe("too_long");
+  });
+  it("T6 08:00, 30 -> past_time", () => {
+    expect(run("08:00", "30").reasonCode).toBe("past_time");
+  });
+  it("T7 13:00, 60 touches B2 -> available", () => {
+    const r = run("13:00", "60");
+    expect(r.isAvailable).toBe(true);
+    expect(r.reasonCode).toBe("available");
+  });
+  it("T8 bookings unchanged after T1-T7", () => {
+    run("11:30", "60");
+    run("10:30", "60");
+    run("11:30", "60", true);
+    run("11:30", "0");
+    run("11:30", "121");
+    run("08:00", "30");
+    run("13:00", "60");
+    expect(JSON.stringify(CONTRACT_BOOKINGS)).toBe(SNAPSHOT);
+    expect(CONTRACT_BOOKINGS.map((b) => b.id)).toEqual(["B1", "B2"]);
+    expect(Object.isFrozen(CONTRACT_BOOKINGS)).toBe(true);
+  });
+});
+
+describe("Week 12 contract: order and edges", () => {
+  it("past_time is checked before too_long (08:00, 121)", () => {
+    expect(run("08:00", "121").reasonCode).toBe("past_time");
+  });
+  it("room_blocked is checked before overlap (10:30, 60, blocked)", () => {
+    expect(run("10:30", "60", true).reasonCode).toBe("room_blocked");
+  });
+  it("start equal to now is past_time", () => {
+    expect(run("09:00", "30").reasonCode).toBe("past_time");
+  });
+  it("starting when B1 ends is available (11:00, 30)", () => {
+    expect(run("11:00", "30").reasonCode).toBe("available");
+  });
+  it("ending exactly at 24:00 is allowed, after 24:00 is invalid_time", () => {
+    expect(run("23:00", "60").reasonCode).toBe("available");
+    expect(run("23:30", "60").reasonCode).toBe("invalid_time");
+  });
+  it.each(["abc", "-5", "1.5", "", "<img src=x onerror=alert(1)>"])(
+    "hostile or bad duration %j -> invalid_time",
+    (d) => {
+      expect(run("11:30", d).reasonCode).toBe("invalid_time");
+    }
+  );
+});
+
+Limitations
+
+I have not run these tests or the page. Run npx vitest run and npm run dev yourself and record the real output. I'm not claiming anything passes.
+The checker covers one room on one day. now is an input on the page, not the real clock.
+The contract only defines invalid_time for the duration and for an end after 24:00. I also return invalid_time when the start or now time cannot be read. That's my choice, not part of the contract.
+Number() accepts forms such as 1e2 (= 100) or 0x10 (= 16) as whole numbers. They pass validation as those values.
+The Week 10–11 page (several rooms, start/end, Explain availability) is no longer shown. Its modules and tests stay in src/.
+The bookings are frozen in memory. Nothing is stored, and a page reload resets the inputs.
 ```
 
 ### 4.4 Every changed file, decided
@@ -132,13 +567,18 @@ is long):
 
 | File | What the assistant changed | Decision | Why |
 | --- | --- | --- | --- |
-| | | | |
-| | | | |
+| `src/contract/data.ts` | new: Room A-101, frozen B1 10:00-11:00 and B2 14:00-15:00, the six reason codes | accept | matches §3.1 exactly; frozen so a check cannot change bookings (SC5, T8) |
+| `src/contract/validate.ts` | new: rule 1, `invalid_time` | accept | follows §3.3 rule 1; it also gives `invalid_time` for an unreadable start/now, which the contract does not define; noted as a limitation, no booking rule changed |
+| `src/contract/decide.ts` | new: rules 2-6 in order and the messages | accept | order and overlap condition `start < b.end && end > b.start` are exactly §3.3; checked with T2 and T7 |
+| `src/ContractChecker.tsx` | new: the page with start, duration, blocked, now and the result | accept | shows isAvailable, reasonCode and message as text (no innerHTML); works at phone width |
+| `src/App.tsx` | replaced: now only renders ContractChecker | accept | the Week 11 multi-room page is no longer shown; its modules and 47 tests stay and still pass |
+| `src/contract/contract.test.ts` | new: T1-T8 and edge cases (18 tests) | accept | I ran them myself: 18/18 passed; first run failed with "No test suite found" because I had not saved the file |
 
 ### 4.5 Desktop and narrow screens
 
 <!-- What evidence/code-desktop.png and evidence/code-narrow.png show, and anything you changed so the
      page works at phone width. Write below this line -->
+code-desktop.png shows the page at desktop width with T1 (11:30, 60 min): Available, reasonCode available, and the bookings B1 and B2. code-narrow.png shows the same page in Chrome device mode at phone width: the inputs, the result panel and the bookings stack in one column (md:grid-cols-2 only applies on wide screens). I did not change anything for phone width.
 
 ---
 
@@ -185,16 +625,14 @@ One row per requirement it could not meet, and what you did instead. If it met t
 **Input** and **Expected** come from README §3.5, copied **before** either build. **Verdict:**
 `PASS`, `FAIL`, `SIMULATED` or `NOT RUN`.
 
-| ID | Input | Expected | Code-based observed | Code verdict | Low-code observed | Low-code verdict |
-| --- | --- | --- | --- | --- | --- | --- |
-| T1 | 11:30, 60 min | Available · `available` | | | | |
-| T2 | 10:30, 60 min | Unavailable · `overlap` | | | | |
-| T3 | 11:30, 60 min, blocked = yes | Unavailable · `room_blocked` | | | | |
-| T4 | 11:30, 0 min | validation error · `invalid_time` | | | | |
-| T5 | 11:30, 121 min | validation error · `too_long` | | | | |
-| T6 | 08:00, 30 min | validation error · `past_time` | | | | |
-| T7 | 13:00, 60 min (ends when B2 starts) | Available · `available` | | | | |
-| T8 | run T1–T7, then look at the bookings | still exactly B1 and B2 · `unchanged` | | | | |
+| T1 | 11:30, 60 min | Available · `available` | Available · `available` · "Room A-101 is available 11:30-12:30." | PASS | | |
+| T2 | 10:30, 60 min | Unavailable · `overlap` | Unavailable · `overlap` · "Overlaps the booking 10:00-11:00." | PASS | | |
+| T3 | 11:30, 60 min, blocked = yes | Unavailable · `room_blocked` | Unavailable · `room_blocked` · "Room A-101 is blocked." | PASS | | |
+| T4 | 11:30, 0 min | validation error · `invalid_time` | Unavailable · `invalid_time` · "Enter a whole duration of at least 1 minute that ends by 24:00, …" | PASS | | |
+| T5 | 11:30, 121 min | validation error · `too_long` | Unavailable · `too_long` · "A booking can last at most 120 minutes." | PASS | | |
+| T6 | 08:00, 30 min | validation error · `past_time` | Unavailable · `past_time` · "Choose a start time later than now (09:00)." | PASS | | |
+| T7 | 13:00, 60 min (ends when B2 starts) | Available · `available` | Available · `available` · "Room A-101 is available 13:00-14:00." | PASS | | |
+| T8 | run T1–T7, then look at the bookings | still exactly B1 and B2 · `unchanged` | after T1–T7 the list still shows B1 10:00–11:00 and B2 14:00–15:00; vitest T8 also passed · `unchanged` | PASS | | |
 
 ---
 
