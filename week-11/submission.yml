@@ -1,0 +1,71 @@
+# week-11/submission.yml — your declaration for this lab.
+#
+# Facts only. Every explanation goes in lab-report.md; nothing here repeats prose.
+# Fill every value. Check it before you push:
+#
+#     python tests/validate_submission.py
+#
+# The validator checks shape, never quality. A green run is the floor, not the grade.
+# If you cannot run Python, fill the file by hand against the comments — a malformed
+# file costs you nothing if the content is there.
+
+schema: 1
+week: "11"
+
+student:
+  name: Anzara Nurbek
+  student_id: 24B031941
+  github: Anzaraa
+
+assistant:
+  tool: Claude
+  model: Claude Opus 5.5
+  environment: chat
+
+reviewer:
+  tool: ChatGPT
+  model: not displayed
+  same_model_as_builder: no
+
+project:
+  starting_point: week-10
+  baseline_commit: 1e20f7b
+  language: ts
+  vitest: 3.2.7
+
+feature:
+  adapter: mock
+  timeout_ms: 2000
+  prompt_chosen: B
+
+counts:
+  tests_baseline: 33
+  tests_final: 47
+  cases_run: 9
+  findings_verified: 5
+  findings_confirmed: 4
+
+decision:
+  fixed: [V1, V3]
+  demo_ready: yes
+
+checker:
+  pass: 27
+  fail: 0
+  error: 0
+  commit: a17659d
+  known_fails: []
+
+review_findings:
+  - "V1: the reviewer said an unavailable explanation that also says 'available' passes checkOutput in explain.ts; my test V1 F2 failed before the fix - confirmed, fixed"
+  - "V2: the reviewer said an invented person ('Alex has a lecture') passes checkOutput; reproduced through explainAvailability - confirmed, not fixed (F2, open in 8.4)"
+  - "V3: the reviewer said 3 sentences without spaces after the full stops pass the 2-sentence limit; my test V3 F2 failed before the fix - confirmed, fixed"
+  - "V4: the reviewer said explain.test.ts has no F3 tests for malformed time, unknown reasonCode or wrong isAvailable; true for the tests, the code rejects them - confirmed (tests only)"
+  - "V5: the reviewer's hypothesis that canBook in booking.ts may change; all 9 findProblems kinds are mapped and 24,576 inputs gave 0 differences - unsupported"
+
+honesty:
+  changes_reviewed_by_me: yes
+  no_key_in_browser: yes
+  review_was_read_only: yes
+  outputs_unedited: yes
+  ai_usage_disclosed: yes
