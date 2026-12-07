@@ -588,22 +588,22 @@ code-desktop.png shows the page at desktop width with T1 (11:30, 60 min): Availa
 
 | | |
 | --- | --- |
-| Builder | |
-| Plan (must be a free one: say so) | |
-| Built-in AI used (`no`, or `yes` and for what) | |
-| Export (what is in `lowcode/`) | |
+| Builder | Google Sheets |
+| Plan (must be a free one: say so) | free personal Google account, no paid Workspace plan |
+| Built-in AI used (`no`, or `yes` and for what) | no (Gemini in Sheets not used); the formulas were written by Claude Opus 5.5 in chat, disclosed in AI_USAGE.md |
+| Export (what is in `lowcode/`) | `checker.xlsx` — File → Download → Microsoft Excel; both sheets (Checker, Bookings) with the formulas |
 
 ### 5.2 The configuration
 
 | | |
 | --- | --- |
-| Start-time control | |
-| Duration control | |
-| Room-status control | |
-| Current-time control | |
-| Bookings data (where B1 and B2 live) | |
-| Availability workflow (the rules, in order) | |
-| Expressions or scripts (paste each one) | |
+| Start-time control | sheet Checker, cell B2, time format (HH:MM) |
+| Duration control | cell B3, number |
+| Room-status control | cell B4, dropdown yes / no |
+| Current-time control | cell B5, time, 09:00 for every test |
+| Bookings data (where B1 and B2 live) | separate sheet Bookings, A2:C3 (id, start, end); the formulas only read it |
+| Availability workflow (the rules, in order) | one nested IF in B8: invalid_time → past_time → too_long → room_blocked → overlap (SUMPRODUCT of start < end and end > start over Bookings) → available; B7 = B8="available"; B9 = SWITCH on B8 for the message |
+| Expressions or scripts (paste each one) | B8: =ЕСЛИ(ИЛИ(НЕ(ЕЧИСЛО(B2)); НЕ(ЕЧИСЛО(B5)); НЕ(ЕЧИСЛО(B3))); "invalid_time"; ЕСЛИ(ИЛИ(B3<>ЦЕЛОЕ(B3); B3<=0; ОКРУГЛ(B2*1440;0)+B3>1440); "invalid_time"; ЕСЛИ(ОКРУГЛ(B2*1440;0)<=ОКРУГЛ(B5*1440;0); "past_time"; ЕСЛИ(B3>120; "too_long"; ЕСЛИ(B4="yes"; "room_blocked"; ЕСЛИ(СУММПРОИЗВ((ОКРУГЛ(B2*1440;0)<ОКРУГЛ(Bookings!C2:C3*1440;0))*(ОКРУГЛ(B2*1440;0)+B3>ОКРУГЛ(Bookings!B2:B3*1440;0)))>0; "overlap"; "available")))))) · B7: =B8="available" · B9: =SWITCH(B8; "invalid_time"; "Enter a whole duration of at least 1 minute that ends by 24:00."; "past_time"; "Choose a start time later than now (" & ТЕКСТ(B5; "hh:mm") & ")."; "too_long"; "A booking can last at most 120 minutes."; "room_blocked"; "Room A-101 is blocked."; "overlap"; "Overlaps an existing booking (B1 10:00-11:00 or B2 14:00-15:00)."; "available"; "Room A-101 is available " & ТЕКСТ(B2; "hh:mm") & "-" & ТЕКСТ(B2 + B3/1440; "hh:mm") & ".") |
 
 ### 5.3 What the builder cannot implement
 
@@ -612,11 +612,15 @@ One row per requirement it could not meet, and what you did instead. If it met t
 
 | Requirement | What I did instead |
 | --- | --- |
-| | |
+| Automated tests for T1–T8 (like vitest) | no test runner in Sheets; ran T1–T8 by hand and saved lowcode-T1…T8.png |
+| Bookings never changed (SC5) enforced by the build | Sheets cannot stop the owner from editing Bookings; the formulas only read it, and T8 shows it unchanged |
+| Overlap message naming the exact booking | the message lists both B1 and B2 instead of the one that overlaps |
+| Reviewing a change as a diff | only File → Version history, no diff like git; the export is a binary .xlsx |
 
 ### 5.4 Incomplete, mocked or simulated
 
 <!-- Name every part of the low-code build that is not real. "None" only if true. Write below this line -->
+None of the §6 results is simulated: every isAvailable, reasonCode and message was calculated by the formulas in B7–B9 after I typed the inputs. B1 and B2 are fictional data. The tests were run by hand, not by a test runner.
 
 ---
 
@@ -645,25 +649,25 @@ Whole minutes, timed as you went.
 
 | Phase | Code-based | Low-code |
 | --- | --- | --- |
-| Setup | | |
-| Implementation | | |
-| Debugging | | |
-| Testing | | |
+| Setup | 3 | 10 |
+| Implementation | 9 | 1 |
+| Debugging | 2 | 2 |
+| Testing | 4 | 9 |
 
 ### 7.2 Results
 
 | | Code-based | Low-code |
 | --- | --- | --- |
-| Acceptance tests passed (`N/8`, as in §6) | | |
-| Unresolved defects (a number) | | |
+| Acceptance tests passed (`N/8`, as in §6) | 8/8 | 8/8 |
+| Unresolved defects (a number) | 0 | 0 |
 
 ### 7.3 Review, export and version control
 
 | | Code-based | Low-code |
 | --- | --- | --- |
-| How a change is reviewed | | |
-| How it is exported | | |
-| How it is version-controlled | | |
+| How a change is reviewed | git diff and a pull request; vitest (65 tests) runs on every change | by hand: open the cell, read the formula, re-run T1–T8; no automatic tests |
+| How it is exported | source files in the repo, npm run build | File → Download → .xlsx / .csv (lowcode/checker.xlsx) |
+| How it is version-controlled | git commits on branch week-12 | Google's Version history inside the file; the .xlsx in git is binary, no readable diff |
 
 ### 7.4 Measured or impression
 
@@ -671,8 +675,9 @@ Whole minutes, timed as you went.
 
 | Statement | Kind |
 | --- | --- |
-| | |
-| | |
+| Setup took 10 minutes in Sheets against 3 in code (the project already existed). | measured |
+| Testing took 9 minutes in Sheets against 4 in code, because every case was typed by hand and screenshotted. | measured |
+| Implementation in Sheets took only 1 minute because the assistant gave me a ready formula; without it I think it would have taken much longer. | impression |
 
 ---
 
@@ -682,14 +687,14 @@ Whole minutes, timed as you went.
 
 | Area | What I inspected or tried | Code-based | Low-code | Evidence |
 | --- | --- | --- | --- | --- |
-| Input validation and output handling | | | | |
-| Permissions and public sharing | | | | |
-| Secrets | | | | |
-| Connector access | | | | |
-| Dependency and platform updates (SCA) | | | | |
-| Safe manual runtime checks (DAST) | | | | |
+| Input validation and output handling | typed `abc`, `-5` and `<img src=x onerror=alert(1)>` as the duration; `grep -rn "innerHTML" src` | ok | ok | code: all three gave `invalid_time`, the text stays text, React renders the message as plain text, grep found no innerHTML (code-xss.png); Sheets: all three gave FALSE · `invalid_time`, a cell never renders HTML (lowcode-xss.png) |
+| Permissions and public sharing | where each build can be opened | ok | ok | code: runs only on my computer with `npm run dev` (localhost), not deployed; Sheets: Share → General access = "Restricted", only the owner (lowcode-sharing.jpg, my name and email removed) |
+| Secrets | searched the source and the sheet for keys, tokens, passwords | ok | ok | `grep -rniE "api[_-]?key|token|secret|password" src` found nothing; code: no key or token in src (no API is called; the Week 11 explain feature uses a mock); Sheets: only the inputs, the bookings and three formulas, no key |
+| Connector access | which data sources each build connects to | n/a | ok | code: n/a, no backend and no external API, data is a constant in src/contract/data.ts; Sheets: no IMPORTRANGE, no Apps Script, no add-ons; the formulas read only the Bookings sheet of the same file with the owner's rights |
+| Dependency and platform updates (SCA) | `npm audit` in week-12/app; who patches Google Sheets | issue | n/a | code: 24 vulnerabilities (2 low, 7 moderate, 12 high, 3 critical), all in dev/build tools (vite/esbuild, vitest/tinypool, eslint, postcss, rollup); most fixable with `npm audit fix`, tinypool and @vitest/mocker only with `--force` (vitest 5, breaking); not fixed in this lab. Sheets: n/a, I cannot audit it; Google patches the platform, I have no version or audit to check |
+| Safe manual runtime checks (DAST) | the three hostile durations above, typed by hand into my own running builds | ok | ok | no alert window appeared in the browser; both builds answered `invalid_time`; no scanner used |
 
-**Only my own builds and my own account were tested:** yes / no
+**Only my own builds and my own account were tested:** yes
 
 ---
 
