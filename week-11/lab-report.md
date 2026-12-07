@@ -15,8 +15,8 @@ grader find your answers by them. You can add rows to any table, but never remov
 | --- | --- |
 | Assistant I built the feature with (tool) | Claude |
 | Its exact model (with its version, or `not displayed`) | Claude Opus 5.5 |
-| Assistant I reviewed with (tool) | |
-| Its exact model (with its version, or `not displayed`) | |
+| Assistant I reviewed with (tool) | ChatgPT |
+| Its exact model (with its version, or `not displayed`) | not displayed |
 | Starting point (`week-10` or `week-08`) | week-10 |
 | Baseline commit — the checkpoint of Part 0 | 1e20f7b |
 | Where I ran the tests (Bolt terminal / my computer / Codespace) | my computer (Windows, Git Bash, Node) |
@@ -436,7 +436,17 @@ RUN  v3.2.7 C:/Users/Huawei/se-practice/week-11/app
 Where it ran, how you made sure it could not edit, and what you gave it (the diff, README,
 `AGENTS.md`, the criteria):
 
-<!-- Write below this line -->
+The reviewer was **ChatGPT (free plan, chatgpt.com; the model is not displayed)**, a different model
+from the builder (Claude Opus 5.5). It ran in a plain web chat with no access to my repository or
+files, so it could not edit anything; it only read what I pasted. Afterwards `git status` showed no
+change in `week-11/app/` from the review.
+
+What I gave it: the **diff** `git diff 1e20f7b -- week-11/app` (626 lines: booking.ts, explain.ts,
+explain.test.ts, App.tsx), **`app/AGENTS.md`**, and the acceptance criteria **AC1-AC6 and F1-F5**.
+The free plan would not accept file attachments or one long message, so I sent the context in four
+parts and the prompt last. Because of the size limit I sent only **§3 of the README** (the feature
+contract), not the whole README. `rules.ts` was not in the diff, so the reviewer did not see
+`findProblems` (that is why it could only hypothesise V5).
 
 ### 7.2 The review prompt and the answer
 
@@ -460,16 +470,34 @@ At least **three**; at least **two** `confirmed`. **Category:** `correctness`, `
 
 | ID | Finding (short) | Category | Severity | File | How I verified it | Label | Found by |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| V1 | | | | | | | |
-| V2 | | | | | | | |
-| V3 | | | | | | | |
+| V1 | an unavailable explanation that also says "available" passes `checkOutput` | correctness | high | `src/explain.ts` | wrote the test `V1 F2: ...` with an adapter returning "The room is unavailable, but it is available for you." for 10:30-11:30; before the fix the run was 1 failed (status `generated`), after the fix it passes | confirmed | reviewer |
+| V2 | an invented person or event ("because Alex has a lecture there") passes `checkOutput` | correctness | medium | `src/explain.ts` | sent that exact text through `explainAvailability` for an unavailable request: it came back as `generated`; `checkOutput` only checks status words, length, sentences and times, not names | confirmed | reviewer |
+| V3 | sentences without a space after the full stop are counted as one, so 3 sentences pass the 2-sentence limit | correctness | medium | `src/explain.ts` | wrote the test `V3 F2: ...` with "The room is unavailable.It overlaps a booking.Please try later."; before the fix it failed (status `generated`), after the fix it passes | confirmed | reviewer |
+| V4 | no tests for malformed input: bad time format, unknown reason code, wrong `isAvailable` type, `isAvailable`/`reasonCode` disagreement, missing object | tests | low | `src/explain.test.ts` | read `explain.test.ts`: only E6 (blank label) and E7 (long label) test F3. I ran these five inputs through `validateInput` and all five are rejected, so the code works; only the tests are missing | confirmed | reviewer |
+| V5 | `canBook` could become wrong if `findProblems` returns a kind that `availabilityReason` does not map | correctness | medium | `src/booking.ts` | read `rules.ts`: the `Problem` type has 9 kinds and `availabilityReason` maps all 9. Compared old `findProblems(input).length === 0` with the new `canBook` on 24,576 combinations of start, end, now, blocked and bookings: 0 differences; all 33 old tests pass | unsupported | reviewer |
+
 
 ### 7.4 My own inspection, and the linter
 
 What you checked by hand that the reviewer did not, and which of these findings a linter would have
 caught and which it could not:
 
-<!-- Write below this line -->
+**What I checked by hand that the reviewer did not:**
+- `rules.ts` itself (not in the diff), to close V5: every problem kind maps to a reason code.
+- The page: the status line stays as `canBook` decided after "Explain availability", also with
+  "Simulate API failure" on (6.1, UI row, and the two screenshots).
+- `roomLabel` on the page always comes from the fixed fictional `ROOMS` list in `data.ts`, so the
+  empty and long labels of E6/E7 can only reach `explainAvailability` from code, not from a student.
+- No key, no `VITE_` secret, no provider SDK and no provider URL in `src/` (checker X4 and X5 pass).
+- The reviewer said nothing about the rule order of `availabilityReason` (invalid_time before
+  past_time ...); I checked it against the README table.
+
+**The linter:** `npm run lint` (ESLint with typescript-eslint and react-hooks) passed with no errors
+before and after the change, and it could catch none of V1-V5. They are about meaning: whether a
+sentence contradicts the decision (V1), invents a person (V2), how many sentences a string has (V3),
+which cases have tests (V4), and whether two functions are equivalent (V5). A rule-based linter sees
+syntax, unused variables and hook rules; it cannot know the contract. It would catch things like an
+unused import or a missing hook dependency, which this change does not have.
 
 ---
 
@@ -477,30 +505,72 @@ caught and which it could not:
 
 ### 8.1 The first fix
 
-**Finding:** V?
+**Finding:** V1
 
-**Why it is necessary:**
+**Why it is necessary:** F2 says the explanation must agree with the deterministic result. With V1 a
+model could tell a student "the room is unavailable, but it is available for you" next to a red
+Unavailable status, and the page would show it as a generated explanation. This is the most
+dangerous of the findings, because it contradicts the decision itself.
 
-**What I rejected from the assistant's proposal, and why:**
+**What I rejected from the assistant's proposal, and why:** nothing. The reviewer's recommendation
+("reject an explanation for an unavailable request if it also contains a positive availability
+claim, and add a test") is already minimal: one condition in `checkOutput` and the test `V1 F2`.
 
 The diff (`git diff`):
 
 ```text
-(paste here)
+--- a/week-11/app/src/explain.ts
++++ b/week-11/app/src/explain.ts
+@@ -132,7 +132,7 @@ export function checkOutput(output: unknown, input: ExplainInput): string | null {
+   const negative = SAYS_UNAVAILABLE.test(body);
+   const positive = SAYS_AVAILABLE.test(body.replace(new RegExp(SAYS_UNAVAILABLE.source, "gi"), " "));
+   if (input.isAvailable && (negative || !positive)) return null;
+-  if (!input.isAvailable && !negative) return null;
++  if (!input.isAvailable && (!negative || positive)) return null; // V1: no "available" claim either
+ 
+   const allowed = new Set([pad(input.start), pad(input.end)]);
+   for (const t of body.match(ANY_TIME) ?? []) {
 ```
 
 ### 8.2 The second fix
 
-**Finding:** V?
+**Finding:** V3
 
-**Why it is necessary:**
+**Why it is necessary:** the contract allows at most two sentences, and F2 depends on short, checkable
+text. With V3 a model can add any number of extra sentences ("...unavailable.Nothing else is
+booked.Your request is confirmed.") just by leaving out the space after the full stop, and the
+third sentence ("Your request is confirmed") is exactly the kind of statement the student should
+not read next to a booking status.
 
-**What I rejected from the assistant's proposal, and why:**
+**What I rejected from the assistant's proposal, and why:** the reviewer suggested to "reject
+suspicious punctuation patterns". I rejected that: a pattern list is easy to get wrong and would
+also hit normal text (times like 10:00, abbreviations). I count every `.`, `!` or `?` as a sentence
+end instead, on the text with the room label taken out. The cost is that a decimal like "1.5" now
+counts as two sentences, which only leads to the safe fallback. I also did not take V2's
+"deterministic templates only" idea into this fix; that would remove the model altogether.
 
 The diff (`git diff`):
 
 ```text
-(paste here)
+--- a/week-11/app/src/explain.ts
++++ b/week-11/app/src/explain.ts
+@@ -123,12 +123,13 @@ export function checkOutput(output: unknown, input: ExplainInput): string | null {
+   const explanation = text.trim();
+   if (explanation.length === 0 || explanation.length > MAX_EXPLANATION) return null;
+ 
+-  const sentences = explanation.split(/[.!?]+(?:\s+|$)/).filter((s) => s.trim().length > 0);
+-  if (sentences.length > MAX_SENTENCES) return null;
+-
+   // The room label is data: take it out before looking for words and times in the model's text.
+   const body = explanation.split(input.roomLabel).join(" ");
+ 
++  // V3: a full stop ends a sentence even without a space after it ("unavailable.It overlaps").
++  const sentences = body.split(/[.!?]+/).filter((s) => s.trim().length > 0);
++  if (sentences.length > MAX_SENTENCES) return null;
++
+   const negative = SAYS_UNAVAILABLE.test(body);
+   const positive = SAYS_AVAILABLE.test(body.replace(new RegExp(SAYS_UNAVAILABLE.source, "gi"), " "));
+   if (input.isAvailable && (negative || !positive)) return null;
 ```
 
 ### 8.3 The final run
@@ -514,11 +584,18 @@ together. Every test must pass.
 
 ### 8.4 Ready for demonstration?
 
-**Ready:** yes / no
+**Ready:** yes
 
 **What remains unresolved:**
 
-<!-- Write below this line -->
+The feature works with the mock adapter: 47 tests pass (33 old, 14 new), the build passes, and the
+page shows the explanation apart from the status with the generated / fallback label. Still open:
+**V2** is confirmed but not fixed: a real model could name an invented person or event and pass
+`checkOutput`, because a keyword check cannot know which names are real; the mock never does this,
+so it matters only when a real server-side model is added (then I would allow only reason-specific
+wording). **V4**: the malformed-input tests are still missing (the code rejects those inputs, I
+checked by hand). The V3 fix treats a decimal point as a sentence end (safe: fallback). AC6 (mobile
+layout) was not re-checked this week.
 
 ---
 
