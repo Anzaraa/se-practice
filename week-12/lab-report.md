@@ -763,12 +763,6 @@ Use the same IDs as `known_fails` in `submission.yml`. Write `none` if the run i
 
 ## 10. Reflection
 
-<!-- 80-150 words, in your own words, without the assistant: what the AI produced, what it got
-     wrong, and what you verified yourself. Name at least one test case (T1...).
-     Worthless: "Low-code was easier but code is more flexible. AI helped a lot."
-     Worth everything: "The builder's AI wrote the overlap rule with <=, so T7 (13:00, 60 min) came
-     back Unavailable; I fixed the expression to <. The comparison answer said the builder 'encrypts
-     all data', which I marked unsupported: nothing on the free plan's settings page says so. Setup
-     took 34 minutes against 6." -->
 
 <!-- Write your reflection below this line -->
+The AI wrote six code files, including a test file with 18 tests, and I accepted them. For Sheets, it gave me three formulas for B7, B8 and B9. Its first Sheets formula used commas and the LET function, so I got a syntax error. I changed it to a simpler version without LET, and it worked. In the comparison, the AI said the Duration field was a number field. But my screenshot shows I could type an HTML tag into it, so it is a text field. I ran T7 myself (1 pm, 60 minutes). Both builds said "available". That is correct, because a booking that ends exactly when B2 starts does not overlap it. The code took me 18 minutes and Sheets took 22. Surprisingly, writing the Sheets formulas took only 1 minute, but setup and testing took much longer.
