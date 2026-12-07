@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
-import { Building2, Clock, CheckCircle2, XCircle, Info, Calendar } from "lucide-react";
+import { Building2, Clock, CheckCircle2, XCircle, Info, Calendar, Sparkles } from "lucide-react";
 import type { Room, Verdict } from "./types";
 import { ROOMS as INITIAL_ROOMS, BOOKINGS } from "./data";
 import { checkAvailability, fmt, parseTime } from "./availability";
-import { canBook } from "./booking";
+import { availabilityReason, canBook, type ReasonCode } from "./booking";
+import { explainAvailability, failingAdapter, mockAdapter, type ExplainResult } from "./explain";
 
 function nowMinutes(): number {
   const d = new Date();
@@ -106,12 +107,74 @@ function VerdictPanel({ verdict }: { verdict: Verdict | null }) {
   );
 }
 
+// F5: the explanation is shown apart from the status line and labelled as generated text.
+function ExplanationPanel({
+  canExplain,
+  loading,
+  simulateFailure,
+  result,
+  onExplain,
+  onToggleFailure,
+}: {
+  canExplain: boolean;
+  loading: boolean;
+  simulateFailure: boolean;
+  result: ExplainResult | null;
+  onExplain: () => void;
+  onToggleFailure: (value: boolean) => void;
+}) {
+  const label =
+    result?.status === "generated"
+      ? "Generated explanation (mock), not a booking decision"
+      : result?.status === "fallback"
+        ? "Fallback explanation (model unavailable), not a booking decision"
+        : "No explanation";
+
+  return (
+    <div className="mt-3 rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={onExplain}
+          disabled={!canExplain || loading}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-2 text-sm font-medium text-white hover:bg-sky-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+        >
+          <Sparkles className="w-4 h-4" />
+          {loading ? "Explaining..." : "Explain availability"}
+        </button>
+        <label className="inline-flex items-center gap-2 text-xs text-slate-500">
+          <input
+            type="checkbox"
+            checked={simulateFailure}
+            onChange={(e) => onToggleFailure(e.target.checked)}
+          />
+          Simulate API failure
+        </label>
+      </div>
+
+      {result && (
+        <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
+          <p className="mt-1 text-sm text-slate-700">
+            {result.status === "rejected"
+              ? `No explanation: the request could not be explained (${result.error}).`
+              : result.explanation}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function App() {
   const [roomId, setRoomId] = useState<string>("");
   const [startStr, setStartStr] = useState<string>("09:00");
   const [endStr, setEndStr] = useState<string>("10:00");
   const [currentStr, setCurrentStr] = useState<string>(fmt(nowMinutes()));
   const [rooms, setRooms] = useState<Room[]>(INITIAL_ROOMS);
+  const [simulateFailure, setSimulateFailure] = useState(false);
+  const [explained, setExplained] = useState<{ key: string; result: ExplainResult } | null>(null);
+  const [loadingKey, setLoadingKey] = useState<string | null>(null);
   const currentTime = parseTime(currentStr);
 
   const selectedRoom = rooms.find((r) => r.id === roomId) ?? null;
@@ -143,6 +206,43 @@ export default function App() {
       ? details
       : { kind: "unavailable", reasons: ["This interval cannot be booked."] };
   }, [roomId, startStr, endStr, currentTime, rooms]);
+
+  // The deterministic decision and its reason code, for the explanation (never from the model).
+  const decision = useMemo<{ isAvailable: boolean; reasonCode: ReasonCode } | null>(() => {
+    const room = rooms.find((r) => r.id === roomId);
+    if (!room) return null;
+    const request = {
+      start: parseTime(startStr),
+      end: parseTime(endStr),
+      now: currentTime,
+      blocked: room.blocked,
+      bookings: BOOKINGS.filter((b) => b.roomId === roomId),
+    };
+    return { isAvailable: canBook(request), reasonCode: availabilityReason(request) };
+  }, [roomId, startStr, endStr, currentTime, rooms]);
+
+  // An explanation belongs to one exact request; any change of input hides it.
+  const requestKey = JSON.stringify([roomId, startStr, endStr, currentStr, decision, simulateFailure]);
+  const explanation = explained?.key === requestKey ? explained.result : null;
+
+  const explain = async () => {
+    if (!selectedRoom || !decision) return;
+    const key = requestKey;
+    setLoadingKey(key);
+    const result = await explainAvailability(
+      {
+        roomLabel: selectedRoom.name,
+        start: startStr,
+        end: endStr,
+        isAvailable: decision.isAvailable,
+        reasonCode: decision.reasonCode,
+      },
+      simulateFailure ? failingAdapter : mockAdapter,
+      2000,
+    );
+    setExplained({ key, result });
+    setLoadingKey((current) => (current === key ? null : current));
+  };
 
   const roomBookings = useMemo(
     () => BOOKINGS.filter((b) => b.roomId === roomId).sort((a, b) => a.start - b.start),
@@ -250,6 +350,14 @@ export default function App() {
                 3. Result
               </h2>
               <VerdictPanel verdict={verdict} />
+              <ExplanationPanel
+                canExplain={decision !== null}
+                loading={loadingKey === requestKey}
+                simulateFailure={simulateFailure}
+                result={explanation}
+                onExplain={explain}
+                onToggleFailure={setSimulateFailure}
+              />
             </div>
           </section>
 
