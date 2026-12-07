@@ -1,0 +1,58 @@
+# week-12/submission.yml — your declaration for this lab.
+#
+# Facts only. Every explanation goes in lab-report.md; nothing here repeats prose.
+# Fill every value. Check it before you push:
+#
+#     python tests/validate_submission.py
+#
+# The validator checks shape, never quality. A green run is the floor, not the grade.
+# If you cannot run Python, fill the file by hand against the comments — a malformed
+# file costs you nothing if the content is there.
+
+schema: 1
+week: "12"
+
+student:
+  name: Anzara Nurbek
+  student_id: 24B031941
+  github: Anzaraa
+
+assistant:
+  tool: Claude
+  model: Claude Opus 5.5
+
+project:
+  starting_point: week-11
+  baseline_commit: 49f1409
+  language: ts
+  lowcode_builder: Google Sheets
+  lowcode_plan: free (personal Google account)
+
+counts:
+  code_pass: 8
+  lowcode_pass: 8
+  lowcode_simulated: 0
+  claims_checked: 4
+
+decision:
+  recommended: code-based
+
+checker:
+  pass: 18
+  fail: 0
+  error: 0
+  commit: 57a1a20
+  known_fails: []
+
+review_findings:
+  - "T2: both builds return overlap, but only the code build names the booking (10:00-11:00); the Sheets message lists B1 and B2"
+  - "T8: CONTRACT_BOOKINGS in src/contract/data.ts is frozen, so the bookings stay B1 and B2 after T1-T7 in the code build"
+  - "invalid_time: the first Sheets formula for B8 failed with a syntax error (commas and LET); it worked only with ; and without LET"
+
+honesty:
+  contract_before_build: yes
+  booking_rules_unchanged: yes
+  simulated_never_passed: yes
+  only_own_systems_tested: yes
+  outputs_unedited: yes
+  ai_usage_disclosed: yes
