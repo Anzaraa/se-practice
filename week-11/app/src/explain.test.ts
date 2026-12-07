@@ -193,3 +193,14 @@ describe('V1: regression test for the review finding', () => {
     expect(result.explanation).not.toMatch(/available for you/);
   });
 });
+
+describe('V3: regression test for the review finding', () => {
+  test('V3 F2: three sentences without spaces after the full stops are more than two sentences', async () => {
+    const crammed: ExplainAdapter = {
+      name: 'crammed',
+      explain: async () => ({ explanation: 'The room is unavailable.It overlaps a booking.Please try later.' }),
+    };
+    const result = await explainAvailability(contractInput(request(630, 690)), crammed);
+    expect(result.status).toBe('fallback');
+  });
+});

@@ -123,16 +123,18 @@ export function checkOutput(output: unknown, input: ExplainInput): string | null
   const explanation = text.trim();
   if (explanation.length === 0 || explanation.length > MAX_EXPLANATION) return null;
 
-  const sentences = explanation.split(/[.!?]+(?:\s+|$)/).filter((s) => s.trim().length > 0);
-  if (sentences.length > MAX_SENTENCES) return null;
-
   // The room label is data: take it out before looking for words and times in the model's text.
   const body = explanation.split(input.roomLabel).join(" ");
+
+  // V3: a full stop ends a sentence even without a space after it ("unavailable.It overlaps").
+  const sentences = body.split(/[.!?]+/).filter((s) => s.trim().length > 0);
+  if (sentences.length > MAX_SENTENCES) return null;
 
   const negative = SAYS_UNAVAILABLE.test(body);
   const positive = SAYS_AVAILABLE.test(body.replace(new RegExp(SAYS_UNAVAILABLE.source, "gi"), " "));
   if (input.isAvailable && (negative || !positive)) return null;
   if (!input.isAvailable && (!negative || positive)) return null; // V1: no "available" claim either
+
   const allowed = new Set([pad(input.start), pad(input.end)]);
   for (const t of body.match(ANY_TIME) ?? []) {
     if (!allowed.has(pad(t))) return null; // a time the request does not contain = invented
@@ -140,6 +142,7 @@ export function checkOutput(output: unknown, input: ExplainInput): string | null
 
   return explanation;
 }
+
 
 // ---------------------------------------------------------------- adapters
 
