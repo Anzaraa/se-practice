@@ -625,15 +625,16 @@ One row per requirement it could not meet, and what you did instead. If it met t
 **Input** and **Expected** come from README §3.5, copied **before** either build. **Verdict:**
 `PASS`, `FAIL`, `SIMULATED` or `NOT RUN`.
 
-| T1 | 11:30, 60 min | Available · `available` | Available · `available` · "Room A-101 is available 11:30-12:30." | PASS | | |
-| T2 | 10:30, 60 min | Unavailable · `overlap` | Unavailable · `overlap` · "Overlaps the booking 10:00-11:00." | PASS | | |
-| T3 | 11:30, 60 min, blocked = yes | Unavailable · `room_blocked` | Unavailable · `room_blocked` · "Room A-101 is blocked." | PASS | | |
-| T4 | 11:30, 0 min | validation error · `invalid_time` | Unavailable · `invalid_time` · "Enter a whole duration of at least 1 minute that ends by 24:00, …" | PASS | | |
-| T5 | 11:30, 121 min | validation error · `too_long` | Unavailable · `too_long` · "A booking can last at most 120 minutes." | PASS | | |
-| T6 | 08:00, 30 min | validation error · `past_time` | Unavailable · `past_time` · "Choose a start time later than now (09:00)." | PASS | | |
-| T7 | 13:00, 60 min (ends when B2 starts) | Available · `available` | Available · `available` · "Room A-101 is available 13:00-14:00." | PASS | | |
-| T8 | run T1–T7, then look at the bookings | still exactly B1 and B2 · `unchanged` | after T1–T7 the list still shows B1 10:00–11:00 and B2 14:00–15:00; vitest T8 also passed · `unchanged` | PASS | | |
-
+| ID | Input | Expected | Code-based observed | Code verdict | Low-code observed | Low-code verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| T1 | 11:30, 60 min | Available · `available` | Available · `available` · "Room A-101 is available 11:30-12:30." | PASS | TRUE · `available` · "Room A-101 is available 11:30-12:30." | PASS |
+| T2 | 10:30, 60 min | Unavailable · `overlap` | Unavailable · `overlap` · "Overlaps the booking 10:00-11:00." | PASS | FALSE · `overlap` · "Overlaps an existing booking (B1 10:00-11:00 or B2 14:00-15:00)." | PASS |
+| T3 | 11:30, 60 min, blocked = yes | Unavailable · `room_blocked` | Unavailable · `room_blocked` · "Room A-101 is blocked." | PASS | FALSE · `room_blocked` · "Room A-101 is blocked." | PASS |
+| T4 | 11:30, 0 min | validation error · `invalid_time` | Unavailable · `invalid_time` · "Enter a whole duration of at least 1 minute that ends by 24:00, …" | PASS | FALSE · `invalid_time` · "Enter a whole duration of at least 1 minute that ends by 24:00." | PASS |
+| T5 | 11:30, 121 min | validation error · `too_long` | Unavailable · `too_long` · "A booking can last at most 120 minutes." | PASS | FALSE · `too_long` · "A booking can last at most 120 minutes." | PASS |
+| T6 | 08:00, 30 min | validation error · `past_time` | Unavailable · `past_time` · "Choose a start time later than now (09:00)." | PASS | FALSE · `past_time` · "Choose a start time later than now (09:00)." | PASS |
+| T7 | 13:00, 60 min (ends when B2 starts) | Available · `available` | Available · `available` · "Room A-101 is available 13:00-14:00." | PASS | TRUE · `available` · "Room A-101 is available 13:00-14:00." | PASS |
+| T8 | run T1–T7, then look at the bookings | still exactly B1 and B2 · `unchanged` | after T1–T7 the list still shows B1 10:00–11:00 and B2 14:00–15:00; vitest T8 also passed · `unchanged` | PASS | after T1–T7 the Bookings sheet still has only B1 10:00–11:00 and B2 14:00–15:00 (lowcode-T8.png) · `unchanged` | PASS |
 ---
 
 ## 7. Task 6 — the engineering effort
