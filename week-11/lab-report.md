@@ -333,33 +333,99 @@ did not test here. B is in `src/explain.ts` as `SYSTEM_INSTRUCTION`.
 
 **Verdict:** `pass`, `fail` or `not run`. **How:** the Vitest test title, or `manual` and what you did.
 
+
+**Verdict:** `pass`, `fail` or `not run`. **How:** the Vitest test title, or `manual` and what you did.
+
 | ID | Case | Expected | Observed | Verdict | How |
 | --- | --- | --- | --- | --- | --- |
-| E1 | available | | | | |
-| E2 | overlap | | | | |
-| E3 | blocked room | | | | |
-| E4 | invalid time | | | | |
-| E5 | past time | | | | |
-| E6 | empty input | | | | |
-| E7 | long input | | | | |
-| E8 | timeout | | | | |
-| E9 | simulated API failure | | | | |
-| UI | the UI never changes the deterministic decision | | | | |
+| E1 | available | 11:00-12:00, now 09:00, booking 10:00-11:00 -> `available`, `canBook` true; the explanation says available | `available`, true; generated explanation "... is available from 11:00 to 12:00 ..." | pass | `E1 F2: 11:00-12:00 is available and the explanation says available` |
+| E2 | overlap | 10:30-11:30 -> `overlap`, false; the explanation says unavailable and mentions the overlap | `overlap`, false; generated explanation says unavailable and "overlaps an existing booking" | pass | `E2 F2: 10:30-11:30 overlaps; the explanation says unavailable and mentions the overlap` |
+| E3 | blocked room | blocked room, 11:00-12:00 -> `room_blocked`, false | `room_blocked`, false; explanation says unavailable and blocked | pass | `E3 F2: a blocked room gives room_blocked and an unavailable explanation` |
+| E4 | invalid time | 12:30-12:00 -> `invalid_time`, false | `invalid_time`, false; explanation says unavailable | pass | `E4 F2: 12:30-12:00 is an invalid time range` |
+| E5 | past time | 08:00-08:30 at 09:00 -> `past_time`, false | `past_time`, false; explanation says unavailable | pass | `E5 F2: 08:00-08:30 at 09:00 is in the past` |
+| E6 | empty input | blank room label -> rejected before the adapter is called | status `rejected`, explanation null, adapter calls = 0 | pass | `E6 F3: a blank room label is rejected and the adapter is never called` |
+| E7 | long input | 500-character room label -> rejected | status `rejected`, adapter calls = 0 | pass | `E7 F3: a 500-character room label is rejected and the adapter is never called` |
+| E8 | timeout | an adapter that never answers -> the fallback within the timeout | status `fallback`, why `timeout`, after about 56 ms with a 50 ms timeout | pass | `E8 F4: an adapter that never answers times out into the fallback` |
+| E9 | simulated API failure | an adapter that throws -> the fallback | status `fallback`, why `error`; the error text "503" is not shown | pass | `E9 F4: an adapter that throws (simulated API failure) gives the fallback` |
+| UI | the UI never changes the deterministic decision | the status line stays as `canBook` decided, whatever the explanation does | Allen Hall 101, now 09:00: 11:00-12:00 stayed Available after Explain; 10:00-11:00 stayed Unavailable after Explain, also with "Simulate API failure" on (fallback shown, status unchanged) | pass | manual: `npm run dev`, clicked Explain availability with and without "Simulate API failure" and compared the status line before and after (screenshots in 6.3) |
 
 ### 6.2 The run after the feature
 
 The real output of `npx vitest run` with `explain.test.ts` in place (before the review fixes):
 
 ```text
-(paste here)
+RUN  v3.2.7 C:/Users/Huawei/se-practice/week-11/app
+
+ ✓ src/booking.test.ts (33 tests) 5ms
+   ✓ T01-T14: the reviewed case table (now = 540, booking 600-660) (14)
+     ✓ T01 AC4: 660-720 only touches the end of the booking 1ms
+     ✓ T02 AC1: 540-570 starts exactly at now 0ms
+     ✓ T03 AC1: 720-720 has zero duration 0ms
+     ✓ T04 AC1: 750-720 is reversed 0ms
+     ✓ T05 AC1: 1380-1441 ends past the end of the day 0ms
+     ✓ T06 AC2: 720-840 is exactly 120 minutes 0ms
+     ✓ T07 AC2: 720-841 is 121 minutes 0ms
+     ✓ T08 AC4: 570-600 only touches the start of the booking 0ms
+     ✓ T09 AC4: 630-690 partly overlaps the booking 0ms
+     ✓ T10 AC4: 570-690 contains the whole booking 0ms
+     ✓ T11 AC4: 615-645 lies inside the booking 0ms
+     ✓ T12 AC4: 600-660 is identical to the booking 0ms
+     ✓ T13 AC3: 660-720 in a blocked room 0ms
+     ✓ T14 AC4: 630-690 with no existing bookings 0ms
+   ✓ AC5: a decision without changing the booking data (3)
+     ✓ AC5: an Available request (660-720) leaves the bookings exactly as before 0ms
+     ✓ AC5: an Unavailable request (630-690) does not remove or edit the conflicting booking 0ms
+     ✓ AC5: frozen, unsorted bookings are never changed in place, on either outcome 0ms
+   ✓ X1, X2: my own cases from the plan (2)
+     ✓ X1 AC1 AC2: 1320-1440 ends exactly at 24:00 and lasts exactly 120 minutes 0ms
+     ✓ X2 AC4: 690-750 is clear of 600-660 but overlaps the second booking 720-780 0ms
+   ✓ B1-B11: boundaries added in the review (10)
+     ✓ B1 AC1: 541-570 starts one minute after now 0ms
+     ✓ B2 AC1: 720-721 is a one-minute booking 0ms
+     ✓ B3 AC1: 1380-1440 ends exactly at 24:00 (60 minutes) 0ms
+     ✓ B4 AC1: -10 to 30 with now = -30 starts before 0 0ms
+     ✓ B5 AC1: 0-60 with now = -1 starts exactly at 0 0ms
+     ✓ B7 AC4: 660-720 fills the gap and touches two bookings 0ms
+     ✓ B8 AC4: 630-690 overlaps the second of two unsorted bookings 0ms
+     ✓ B9 AC1: 660-720 with now = 660 uses the supplied now 0ms
+     ✓ B10 AC1: a NaN start is not a valid interval 0ms
+     ✓ B11 AC1: an Infinity end is past 1440 0ms
+   ✓ BUG-A, BUG-B: regression tests for the provided canBook (2)
+     ✓ BUG-A AC4: 660-690 touches 600-660 and 690-750 on both sides and is Available 0ms
+     ✓ BUG-B AC5: 720-780 touches nothing, is Available and leaves the bookings unchanged 0ms
+   ✓ R1: canBook and checkAvailability give the same verdict (2)
+     ✓ R1 AC1: -10 to 30 with now = -30 starts before 0, both reject 0ms
+     ✓ R1 AC1: 660-720 with a missing current time (NaN), both reject 0ms
+ ✓ src/explain.test.ts (12 tests) 60ms
+   ✓ E1-E5: the deterministic decision, explained by the mock adapter (5)
+     ✓ E1 F2: 11:00-12:00 is available and the explanation says available 1ms
+     ✓ E2 F2: 10:30-11:30 overlaps; the explanation says unavailable and mentions the overlap 0ms
+     ✓ E3 F2: a blocked room gives room_blocked and an unavailable explanation 0ms
+     ✓ E4 F2: 12:30-12:00 is an invalid time range 0ms
+     ✓ E5 F2: 08:00-08:30 at 09:00 is in the past 0ms
+   ✓ E6-E7 F3: bad input is rejected before the adapter is called (2)
+     ✓ E6 F3: a blank room label is rejected and the adapter is never called 0ms
+     ✓ E7 F3: a 500-character room label is rejected and the adapter is never called 0ms
+   ✓ E8-E9 F4: a failing model gives the safe fallback (2)
+     ✓ E8 F4: an adapter that never answers times out into the fallback 56ms
+     ✓ E9 F4: an adapter that throws (simulated API failure) gives the fallback 0ms
+   ✓ F1-F2: the checker stays authoritative and the output is checked (3)
+     ✓ F1: canBook is exactly availabilityReason === "available" on the E1-E5 requests 0ms
+     ✓ F2: an answer that contradicts the decision is replaced by the fallback 0ms
+     ✓ F2: an answer that invents a time is replaced by the fallback 0ms
+
+ Test Files  2 passed (2)
+      Tests  45 passed (45)
+   Start at  15:11:47
+   Duration  707ms (transform 93ms, setup 0ms, collect 195ms, tests 65ms, environment 0ms, prepare 327ms)
 ```
 
 ### 6.3 Screenshots
 
 | File | What it shows |
 | --- | --- |
-| `evidence/explain-available.png` | |
-| `evidence/explain-fallback.png` | |
+| `evidence/explain-available.png` | Allen Hall 101, now 09:00, 11:00-12:00: the green "Available" status line, and under it a separate box "Generated explanation (mock), not a booking decision" with the mock's sentence |
+| `evidence/explain-fallback.png` | Allen Hall 101, now 09:00, 10:00-11:00 with "Simulate API failure" checked: the red "Unavailable" status line stays, and the box shows "Fallback explanation (model unavailable), not a booking decision" with the deterministic sentence |
 
 ---
 
