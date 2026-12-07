@@ -1009,7 +1009,7 @@ Use the same IDs as `known_fails` in `submission.yml`. Write `none` if the run i
 
 | Check | Why it stays |
 | --- | --- |
-| | |
+| none | the checker run at commit a17659d is clean: 27 PASS, 0 FAIL, 0 ERROR |
 
 ---
 
