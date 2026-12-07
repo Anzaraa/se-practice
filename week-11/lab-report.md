@@ -453,13 +453,350 @@ contract), not the whole README. `rules.ts` was not in the diff, so the reviewer
 What you sent, exactly (the deck's prompt):
 
 ```text
-(paste here)
+Context for the review (sent above in 4 parts): the diff is `git diff 1e20f7b -- week-11/app` (the change since my checkpoint), then AGENTS.md (the repository's instructions for coding agents), then §3 of the lab's README with the feature contract. The project is a React + TypeScript (Vite) page; the tests are Vitest (src/booking.test.ts, 33 old tests, and src/explain.test.ts, 12 new tests; all 45 pass).
+
+Acceptance criteria of the booking checker:
+AC1 Reject start >= end and requests in the past.
+AC2 Enforce the maximum allowed duration (120 minutes).
+AC3 Reject a blocked room.
+AC4 Reject overlaps; allow bookings that only touch at endpoints.
+AC5 Return Available / Unavailable without changing booking data.
+AC6 Preserve clear UI feedback on desktop and mobile.
+
+Acceptance criteria of the new explanation feature:
+F1 Existing availability and overlap rules remain unchanged.
+F2 The explanation agrees with the deterministic result; no invented booking details.
+F3 Empty, malformed or overly long input is rejected.
+F4 API timeout, error or unavailable key produces a safe fallback.
+F5 A user can distinguish generated explanation from confirmed booking status.
+
+Act as a read-only agentic code reviewer. Inspect the proposed diff in context, repository instructions, and tests. Review correctness, security, maintainability, and performance. For each issue, provide severity, affected file, evidence, reproduction or verification method, and a minimal recommendation. Do not edit files. Clearly distinguish confirmed findings from hypotheses.
 ```
 
 The reviewer's answer, pasted unedited:
 
 ```text
-(paste here)
+# **Code review — Week 11: Explain Availability**
+
+**Review scope:** correctness, security, maintainability, performance, and compliance with AC1–AC6 and F1–F5.
+
+I will distinguish confirmed defects from potential risks. I will not modify any files.
+
+The supplied diff already shows a good architectural decision: the deterministic booking checker remains the source of truth, while the explanation module is separate. The mock adapter also avoids exposing API credentials in the browser.
+
+One important review question is whether the new reason-code logic preserves *all* existing booking behavior, including invalid inputs and cases where multiple booking rules fail simultaneously.
+
+## **1. Findings**
+
+### **Finding 1 — Unavailable explanation can contain a contradictory availability statement**
+
+
+
+High
+
+Confirmed
+
+
+
+- **File:** `week-11/app/src/explain.ts`
+- **Location:** `checkOutput()`
+
+**Evidence**
+
+For an unavailable request, the validator checks only:
+
+```
+if (!input.isAvailable && !negative) return null;
+```
+
+It verifies that the response contains a negative availability phrase, but does not verify that it avoids a positive availability statement.
+
+**Reproduction**
+
+Use an unavailable request and an adapter returning:
+
+```
+{
+  explanation: "The room is unavailable, but it is available for you."
+}
+```
+
+The negative expression is detected, so the output can pass validation despite contradicting itself.
+
+**Recommendation**
+
+For unavailable requests, reject an explanation if it also contains a positive availability claim. Add a test covering contradictory statements in the same response.
+
+### **Finding 2 — The output validator does not detect all invented booking details**
+
+
+
+Medium
+
+Confirmed
+
+
+
+- **File:** `week-11/app/src/explain.ts`
+- **Location:** `checkOutput()`
+
+**Evidence**
+
+The validator checks:
+
+- Availability agreement.
+- Maximum output length.
+- Maximum sentence count.
+- Whether additional times are mentioned.
+
+However, it does not check whether other booking details are invented.
+
+**Reproduction**
+
+For an unavailable room, return:
+
+```
+{
+  explanation: "The room is unavailable because Alex has a lecture there."
+}
+```
+
+This explanation contains no additional time and agrees with the unavailable status. It can pass validation despite introducing an unsupported person and event.
+
+**Recommendation**
+
+Restrict explanations to facts supported by the structured input and reason code. Prefer deterministic reason-specific templates or a stricter output format instead of relying only on keyword checks.
+
+This matters particularly for F2: no invented booking details.
+
+### **Finding 3 — Sentence-count validation can be bypassed**
+
+
+
+Medium
+
+Confirmed
+
+
+
+- **File:** `week-11/app/src/explain.ts`
+- **Location:** `checkOutput()`
+
+**Evidence**
+
+The implementation uses:
+
+```
+const sentences = explanation.split(/[.!?]+(?:\s+|$)/)
+```
+
+It expects punctuation to be followed by whitespace or the end of the string.
+
+**Reproduction**
+
+An adapter can return:
+
+```
+The room is available.Nothing else is booked.Your request is confirmed.
+```
+
+Because the sentences have no spaces after punctuation, the splitting logic may count them as one sentence.
+
+**Recommendation**
+
+Use a more robust sentence-counting strategy or reject suspicious punctuation patterns. Add a test with multiple sentences without spaces.
+
+### **Finding 4 — F3 input validation has insufficient negative-test coverage**
+
+
+
+Medium
+
+Confirmed
+
+
+
+\- **File:** `week-11/app/src/explain.test.ts`
+
+**Evidence**
+
+The current tests cover:
+
+- Empty room label.
+- Room label longer than 60 characters.
+
+But the contract also requires rejection of malformed input.
+
+The following validation cases are not covered by the supplied tests:
+
+- Invalid time format.
+- Missing start or end.
+- Unknown reason code.
+- Incorrect `isAvailable` type.
+- Disagreement between `isAvailable` and `reasonCode`.
+- Missing input object.
+
+**Recommendation**
+
+Add parameterized tests for these cases. In particular, verify that the adapter is never called when validation fails.
+
+The implementation already contains several corresponding checks; this finding concerns missing test coverage, not a confirmed failure of those checks.
+
+### **Finding 5 — Potential regression in&#x20;**`canBook()`**&#x20;when introducing reason codes**
+
+
+
+Medium
+
+Hypothesis
+
+
+
+- **File:** `week-11/app/src/booking.ts`
+- **Location:** `availabilityReason()` and `canBook()`
+
+**Evidence**
+
+Previously:
+
+```
+return findProblems(input).length === 0;
+```
+
+Now:
+
+```
+return availabilityReason(input) === "available";
+```
+
+`availabilityReason()` converts problem kinds into six reason codes.
+
+If `findProblems()` can return a problem kind that is not covered by the new conditions, the function could incorrectly return `"available"`.
+
+That would change existing booking behavior and violate F1.
+
+**Recommendation**
+
+Inspect the complete `findProblems()` implementation and verify that every possible problem kind is handled.
+
+Add a regression test covering every existing booking validation rule.
+
+The reported 33 passing legacy tests are encouraging, but they do not independently establish that every possible input is covered.
+
+## **2. Security review**
+
+| Area                                 | Result                            |
+| ------------------------------------ | --------------------------------- |
+| API keys in browser code             | No issue visible in supplied diff |
+| Provider SDK imports                 | None visible                      |
+| External API calls                   | None visible                      |
+| Input validation                     | Implemented                       |
+| Timeout                              | Implemented                       |
+| AbortController                      | Implemented                       |
+| Deterministic fallback               | Implemented                       |
+| User instructions inside room labels | Addressed in system instruction   |
+| Model output validation              | Present, but incomplete           |
+
+**Positive security observations**
+
+1. No API key is introduced into `src/`.
+2. The mock adapter does not require network access.
+3. The adapter receives an `AbortSignal`.
+4. Invalid input is rejected before calling the adapter.
+5. Failed or timed-out requests receive deterministic fallback text.
+6. React renders the explanation as text rather than interpreting it as HTML.
+
+One limitation: the system instruction is currently only a string constant. There is no actual model adapter sending it to an LLM. This is consistent with the README's optional real-model requirement.
+
+## **3. Maintainability and performance**
+
+| Area                           | Assessment        |
+| ------------------------------ | ----------------- |
+| Separation of responsibilities | Good              |
+| TypeScript interfaces          | Good              |
+| Reason-code constants          | Good              |
+| Mock adapter                   | Good              |
+| Fallback implementation        | Good              |
+| Error handling                 | Good              |
+| React state management         | Generally good    |
+| Output validation              | Needs improvement |
+
+A particularly good design decision is keeping `availabilityReason()` in `booking.ts`, rather than allowing the model to determine the reason.
+
+Another positive detail is that the explanation is associated with a specific request key. Changing the booking inputs hides the previous explanation rather than displaying an explanation for a different request.
+
+I did not identify a confirmed performance problem in the supplied changes.
+
+## **4. Acceptance criteria assessment**
+
+| Criterion | Assessment                           | Notes                                                             |
+| --------- | ------------------------------------ | ----------------------------------------------------------------- |
+| AC1       | Not independently verified           | Existing implementation not fully supplied                        |
+| AC2       | Not independently verified           | Legacy tests reportedly pass                                      |
+| AC3       | Not independently verified           | Legacy tests reportedly pass                                      |
+| AC4       | Not independently verified           | Legacy tests reportedly pass                                      |
+| AC5       | No visible regression                | No booking mutations introduced                                   |
+| AC6       | Needs manual verification            | Desktop/mobile behavior cannot be established from the diff alone |
+| F1        | Mostly satisfied                     | Potential reason-mapping regression needs checking                |
+| F2        | Partial                              | Contradictory and invented explanations can pass                  |
+| F3        | Mostly satisfied                     | More negative tests needed                                        |
+| F4        | Satisfied in supplied implementation | Timeout and error fallback exist                                  |
+| F5        | Satisfied in supplied implementation | Generated/fallback labels distinguish explanations from decisions |
+
+## **5. Recommended priorities**
+
+I would address the findings in this order:
+
+**1. Fix contradictory explanations**
+
+High
+
+Prevent an unavailable explanation from also claiming availability.
+
+**2. Restrict invented details**
+
+Medium
+
+Ensure explanations use only information supported by the input.
+
+**3. Improve sentence validation**
+
+Medium
+
+Enforce the two-sentence limit reliably.
+
+**4. Expand F3 tests**
+
+Medium
+
+Test malformed inputs and verify adapters are not called.
+
+**5. Verify reason-code mapping**
+
+Medium
+
+Confirm that every `findProblems()` result is represented.
+
+## **6. Final review verdict**
+
+Changes requested
+
+The implementation has a sound overall architecture and follows the main safety principle of the assignment: **the deterministic checker makes the booking decision; the explanation feature only describes it.**
+
+However, I would not approve the diff without addressing the first two findings. They directly affect F2, one of the central acceptance criteria.
+
+**Verification limitation:** This review is based on the supplied diff, AGENTS.md, README contract, and test source. I have not independently checked out the repository or executed the test suite. The 45 passing tests are reported by you, not independently verified by me.
+
+My recommendation: fix the output-validation issues, add the missing tests, then rerun:
+
+```
+npm test
+npm run build
+```
+
+After that, manually check the interface at desktop and mobile widths.
+
+**Overall:** Good engineering structure, but output validation needs strengthening before approval.
 ```
 
 ### 7.3 The findings, verified
@@ -579,8 +916,75 @@ The real output of the **full** suite after both fixes: the old booking tests an
 together. Every test must pass.
 
 ```text
-(paste here)
-```
+ RUN  v3.2.7 C:/Users/Huawei/se-practice/week-11/app
+
+ ✓ src/booking.test.ts (33 tests) 4ms
+   ✓ T01-T14: the reviewed case table (now = 540, booking 600-660) (14)
+     ✓ T01 AC4: 660-720 only touches the end of the booking 1ms
+     ✓ T02 AC1: 540-570 starts exactly at now 0ms
+     ✓ T03 AC1: 720-720 has zero duration 0ms
+     ✓ T04 AC1: 750-720 is reversed 0ms
+     ✓ T05 AC1: 1380-1441 ends past the end of the day 0ms
+     ✓ T06 AC2: 720-840 is exactly 120 minutes 0ms
+     ✓ T07 AC2: 720-841 is 121 minutes 0ms
+     ✓ T08 AC4: 570-600 only touches the start of the booking 0ms
+     ✓ T09 AC4: 630-690 partly overlaps the booking 0ms
+     ✓ T10 AC4: 570-690 contains the whole booking 0ms
+     ✓ T11 AC4: 615-645 lies inside the booking 0ms
+     ✓ T12 AC4: 600-660 is identical to the booking 0ms
+     ✓ T13 AC3: 660-720 in a blocked room 0ms
+     ✓ T14 AC4: 630-690 with no existing bookings 0ms
+   ✓ AC5: a decision without changing the booking data (3)
+     ✓ AC5: an Available request (660-720) leaves the bookings exactly as before 0ms
+     ✓ AC5: an Unavailable request (630-690) does not remove or edit the conflicting booking 0ms
+     ✓ AC5: frozen, unsorted bookings are never changed in place, on either outcome 0ms
+   ✓ X1, X2: my own cases from the plan (2)
+     ✓ X1 AC1 AC2: 1320-1440 ends exactly at 24:00 and lasts exactly 120 minutes 0ms
+     ✓ X2 AC4: 690-750 is clear of 600-660 but overlaps the second booking 720-780 0ms
+   ✓ B1-B11: boundaries added in the review (10)
+     ✓ B1 AC1: 541-570 starts one minute after now 0ms
+     ✓ B2 AC1: 720-721 is a one-minute booking 0ms
+     ✓ B3 AC1: 1380-1440 ends exactly at 24:00 (60 minutes) 0ms
+     ✓ B4 AC1: -10 to 30 with now = -30 starts before 0 0ms
+     ✓ B5 AC1: 0-60 with now = -1 starts exactly at 0 0ms
+     ✓ B7 AC4: 660-720 fills the gap and touches two bookings 0ms
+     ✓ B8 AC4: 630-690 overlaps the second of two unsorted bookings 0ms
+     ✓ B9 AC1: 660-720 with now = 660 uses the supplied now 0ms
+     ✓ B10 AC1: a NaN start is not a valid interval 0ms
+     ✓ B11 AC1: an Infinity end is past 1440 0ms
+   ✓ BUG-A, BUG-B: regression tests for the provided canBook (2)
+     ✓ BUG-A AC4: 660-690 touches 600-660 and 690-750 on both sides and is Available 0ms
+     ✓ BUG-B AC5: 720-780 touches nothing, is Available and leaves the bookings unchanged 0ms
+   ✓ R1: canBook and checkAvailability give the same verdict (2)
+     ✓ R1 AC1: -10 to 30 with now = -30 starts before 0, both reject 0ms
+     ✓ R1 AC1: 660-720 with a missing current time (NaN), both reject 0ms
+ ✓ src/explain.test.ts (14 tests) 58ms
+   ✓ E1-E5: the deterministic decision, explained by the mock adapter (5)
+     ✓ E1 F2: 11:00-12:00 is available and the explanation says available 2ms
+     ✓ E2 F2: 10:30-11:30 overlaps; the explanation says unavailable and mentions the overlap 0ms
+     ✓ E3 F2: a blocked room gives room_blocked and an unavailable explanation 0ms
+     ✓ E4 F2: 12:30-12:00 is an invalid time range 0ms
+     ✓ E5 F2: 08:00-08:30 at 09:00 is in the past 0ms
+   ✓ E6-E7 F3: bad input is rejected before the adapter is called (2)
+     ✓ E6 F3: a blank room label is rejected and the adapter is never called 0ms
+     ✓ E7 F3: a 500-character room label is rejected and the adapter is never called 0ms
+   ✓ E8-E9 F4: a failing model gives the safe fallback (2)
+     ✓ E8 F4: an adapter that never answers times out into the fallback 54ms
+     ✓ E9 F4: an adapter that throws (simulated API failure) gives the fallback 0ms
+   ✓ F1-F2: the checker stays authoritative and the output is checked (3)
+     ✓ F1: canBook is exactly availabilityReason === "available" on the E1-E5 requests 0ms
+     ✓ F2: an answer that contradicts the decision is replaced by the fallback 0ms
+     ✓ F2: an answer that invents a time is replaced by the fallback 0ms
+   ✓ V1: regression test for the review finding (1)
+     ✓ V1 F2: an unavailable answer that also claims the room is available is replaced by the fallback 0ms
+   ✓ V3: regression test for the review finding (1)
+     ✓ V3 F2: three sentences without spaces after the full stops are more than two sentences 0ms
+
+ Test Files  2 passed (2)
+      Tests  47 passed (47)
+   Start at  15:59:03
+   Duration  669ms (transform 120ms, setup 0ms, collect 248ms, tests 63ms, environment 0ms, prepare 268ms)
+   ```
 
 ### 8.4 Ready for demonstration?
 
@@ -611,12 +1015,4 @@ Use the same IDs as `known_fails` in `submission.yml`. Write `none` if the run i
 
 ## 10. Reflection
 
-<!-- 80-150 words, in your own words, without the assistant: what the AI generated, what you
-     verified, and what you changed. Name at least one finding ID (V1...) and one test ID (E1...).
-     Worthless: "AI helped me build the feature faster and the review was useful."
-     Worth everything: "Bolt wrote explain.ts and put a fetch to the OpenAI API in App.tsx with a
-     VITE_ key; I rejected that file and kept the mock (X4). The reviewer's V3, 'prompt injection
-     through roomLabel', was unsupported: the label comes from a fixed list. E8 failed at first
-     because the timeout was never armed; V1 was confirmed by a test that failed before the fix." -->
-
-<!-- Write your reflection below this line -->
+This week Claude wrote most of the new code for me: explain.ts, the availabilityReason function, the "Explain availability" button and the E1–E9 tests. ChatGPT reviewed it. I didn't just trust them, so I ran all the tests myself. For example, E8 showed me that an adapter that never answers really falls back after the timeout. I also opened the page and clicked the button many times. The Available/Unavailable status never changed, even with "Simulate API failure" turned on. ChatGPT found real bugs, for example V1 and V3. But V5 was only a guess, because it never saw rules.ts. When I checked, all 9 problem kinds were handled. I fixed V1 and V3, and I saw each new test fail first and then pass. V2 is still not fixed. My main lesson is to check every finding myself instead of believing it.
