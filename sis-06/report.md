@@ -1,8 +1,8 @@
 # SIS #06 — Report
 
-**Name:**
-**Group:**
-**Date:**
+**Name:** Anzara Nurbek
+**Group:** SE-Monday, 16:00-19:00
+**Date:** 2026-12-10
 
 Fill in every section. **Do not delete, rename or renumber the headings.** The checker and the
 grader find your answers by them. You can add rows to any table, but never remove its header.
@@ -13,14 +13,14 @@ grader find your answers by them. You can add rows to any table, but never remov
 
 | | |
 | --- | --- |
-| Application (name, and what it does in one line) | |
-| The feature (one line) | |
-| Starting version (`new`, or the commit hash of the unchanged starting version) | |
-| Code-based stack (language, framework) | |
-| Low-code platform and plan | |
-| Assistant (tool) | |
-| Exact model (with its version, or `not displayed`) | |
-| Environment (OS, browser, editor, runtime versions) | |
+| Application (name, and what it does in one line) | EventSeat: a small web page where students register for a campus event |
+| The feature (one line) | Register for an event with 1–4 seats, rejecting invalid input, duplicate emails and requests over capacity |
+| Starting version (`new`, or the commit hash of the unchanged starting version) | new |
+| Code-based stack (language, framework) | HTML + JavaScript (vanilla, no framework, no dependencies) |
+| Low-code platform and plan | Google Forms + Google Sheets, free Google account |
+| Assistant (tool) | Claude |
+| Exact model (with its version, or `not displayed`) | Claude Opus 5.5 |
+| Environment (OS, browser, editor, runtime versions) | Windows 11 26H2 (build 26300), Chrome 158.0.8127.108, VS Code 1.149.0, Git Bash (git 2.47.1.windows.2), Node v26.13.0 |
 
 ---
 
@@ -28,8 +28,11 @@ grader find your answers by them. You can add rows to any table, but never remov
 
 ### 2.1 User, problem, feature and scope
 
-<!-- 150-250 words: who uses it, what problem it solves, what the feature does, what is in scope
-     and what is out of scope. Write below this line -->
+The user is a university student who wants to attend a campus event, for example a career talk, and a student organizer who needs a reliable list of attendees. Today registration is often done in a chat or on paper, so people register twice, ask for more seats than exist, or leave the email field empty, and the organizer has to clean the list by hand.
+
+The feature is event registration. The student enters a name, an email and a number of seats from 1 to 4. The system checks the input, rejects a second registration with the same email, and accepts the request only if enough seats remain out of a fixed capacity of 20. After every attempt the student sees a clear message: either a confirmation with the number of seats left, or an error that explains what to fix.
+
+In scope: one event, the three input fields, validation, the duplicate check, the capacity check and the messages. Out of scope: user accounts and login, payments, cancelling or editing a registration, several events, email notifications and real personal data. All test data is fictional, for example student1@example.com.
 
 ### 2.2 Acceptance criteria
 
@@ -38,27 +41,31 @@ and one `failure`.
 
 | ID | Observable criterion | Kind | How I check it |
 | --- | --- | --- | --- |
-| AC1 | | | |
-| AC2 | | | |
-| AC3 | | | |
-| AC4 | | | |
+| AC1 | A valid request from "Test Student 1", student1@example.com, for 2 seats when 20 seats remain shows "Registered: Test Student 1, 2 seat(s). Seats left: 18" and adds the student to the list. | normal | Start with an empty list, submit the request, read the message and check that the list has one row: Test Student 1, student1@example.com, 2. |
+| AC2 | A request for 0, 5 or "abc" seats shows "Choose 1 to 4 seats" and adds nothing to the list. | invalid input | Start with an empty list, submit three requests with a valid name and email and seats = 0, 5, "abc". Read the message each time and check that the list stays empty. |
+| AC3 | A request with an empty name shows "Enter a name (2-40 characters)", and a request with the email "student2example.com" shows "Enter a valid email". Neither adds anything to the list. | invalid input | Start with an empty list. Submit a request with an empty name, then one with the email student2example.com, each with valid other fields. Read both messages and check that the list stays empty. |
+| AC4 | A second request from student1@example.com shows "This email is already registered" and adds nothing to the list. | failure | Register student1@example.com for 1 seat, then submit another valid request with the same email. Read the message and check that the email appears in the list only once. |
+| AC5 | A request for 3 seats when 2 seats are left shows "Only 2 seats left" and adds nothing to the list. A request for 2 seats in the same state is accepted and shows "Seats left: 0". | failure | Fill 18 seats in advance (5 registrations with different emails: 4+4+4+4+2), then submit a request for 3 seats and read the message. Then submit a request for 2 seats from a new email, student9@example.com, and read the confirmation. |
+| AC6 | After any rejected request, the list and the number of seats left are the same as before. | failure | Before each rejected request from AC2–AC5, write down the rows and seats left. After the request, compare: nothing has changed. |
+
 
 ### 2.3 Feature contract
 
 | Part | Specification |
 | --- | --- |
-| Inputs (types, allowed ranges) | |
-| Outputs | |
-| Rules | |
-| Error feedback | |
+| Inputs (types, allowed ranges) | `name`: text, 2–40 characters after trimming spaces; `email`: text, must look like `x@y.z`, compared case-insensitively; `seats`: whole number 1–4 |
+| Outputs | On success: `Registered: <name>, <seats> seat(s). Seats left: <n>` and the registration is added to the list. On error: one error message, the list is unchanged |
+| Rules | R1 capacity is 20 seats in total. R2 seats must be an integer from 1 to 4. R3 one registration per email (case-insensitive). R4 a request is accepted only if seats ≤ seats left. Rules are checked in order: input → duplicate → capacity |
+| Error feedback | `Enter a name (2-40 characters)` · `Enter a valid email` · `Choose 1 to 4 seats` · `This email is already registered` · `Only <n> seats left` |
 
 Example data, at least three rows:
 
 | # | Input | Expected result |
 | --- | --- | --- |
-| 1 | | |
-| 2 | | |
-| 3 | | |
+| 1 | Test Student 1, student1@example.com, 2 (empty list) | `Registered: Test Student 1, 2 seat(s). Seats left: 18` |
+| 2 | Test Student 2, student2@example.com, 5 | `Choose 1 to 4 seats`, list unchanged |
+| 3 | Test Student 1, STUDENT1@example.com, 1 (after example 1) | `This email is already registered`, list unchanged |
+| 4 | Test Student 3, student3@example.com, 3 (when 2 seats are left) | `Only 2 seats left`, list unchanged |
 
 ---
 
