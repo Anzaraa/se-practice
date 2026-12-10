@@ -113,10 +113,11 @@ python -m http.server 8000
 
 | | |
 | --- | --- |
-| Platform | |
-| Plan (`free` and its name) | |
-| Built-in AI used? (`no` / `yes`: what it generated) | |
-| Export in `lowcode/` (the file names, or `none`: see `lowcode/README.md`) | |
+| Platform | Google Forms + Google Sheets |
+| Plan (`free` and its name) | free (free Google account) |
+| Built-in AI used? (`no` / `yes`: what it generated) | no |
+| Export in `lowcode/` (the file names, or `none`: see `lowcode/README.md`) | `lowcode/EventSeat.xlsx` (the whole spreadsheet with the formulas), `lowcode/EventSeat-Check.csv` (the values of the Check sheet) |
+
 
 ### 4.2 Configuration
 
@@ -124,22 +125,28 @@ How each part of the contract (§2.3) is configured in the builder.
 
 | Part | How I configured it |
 | --- | --- |
-| Inputs | |
-| Rules | |
-| Outputs | |
-| Sample data | |
-| Expressions | |
+| Inputs | Google Form "EventSeat - Campus career talk" with three short-text questions: Name, Email, Seats (1-4). None is required and none has response validation, so every rule is applied in the sheet, the same as in the contract. Email collection is off; several responses are allowed. |
+| Rules | Sheet "Check", column D (Result): one nested IF per row, in the contract order input -> duplicate -> capacity: name length 2-40 after TRIM, email REGEXMATCH `^[^\s@]+@[^\s@]+\.[^\s@]+$`, seats REGEXMATCH `^\d+$` and 1-4, duplicate COUNTIFS on earlier accepted emails (case-insensitive), capacity 20 - SUM of earlier accepted seats. |
+| Outputs | Column D shows the same messages as the contract (`Registered: <name>, <seats> seat(s). Seats left: <n>` or the error). Column E (Accepted seats) is the seats of an accepted row and 0 for a rejected one, so a rejected row never changes the seats left. |
+| Sample data | Fictional test data only, entered through the published form link (Test Student 1, student1@example.com, ...). |
+| Expressions | A2-C2: `=IF('Ответы на форму (1)'!A2="";"";'Ответы на форму (1)'!B2)` (and C, D); E2: `=IF(LEFT(D2;10)="Registered";VALUE(C2);0)`; D2: the nested IF with REGEXMATCH, COUNTIFS and SUM above. Formulas copied down to row 40. |
 
 ### 4.3 Restrictions and workarounds
 
 | Restriction | Workaround |
 | --- | --- |
-| | |
+| After submitting, the student only sees "Ответ записан." (the form cannot show a result computed in the sheet) | The result is read in the sheet "Check", column D; this is recorded as a gap in 4.4 |
+| A form cannot reject a response before it is saved: every submission becomes a row | Column E counts seats only for accepted rows, so rejected rows do not change seats left or block a later email |
+| Preview mode cannot submit responses | All tests go through the published form link |
+| The sheet uses the Russian locale, so formulas need `;` instead of `,` | Formulas written with `;` |
+| Formulas are not added automatically for new rows | Copied down to row 40, which covers all test cases; row 41+ would not be checked |
+| No version history in git and no diff of a formula change | The spreadsheet is exported to `lowcode/EventSeat.xlsx` after each change |
+
 
 ### 4.4 Incomplete, mocked or simulated
 
-<!-- Everything in the low-code version that is incomplete, mocked or simulated, clearly labelled.
-     "None" only if it is true. Write below this line -->
+Nothing is mocked or simulated: every result in column D is computed by the formulas from a real form submission.
+Incomplete: the error and confirmation messages are not shown to the student in the form, only to the organizer in the sheet "Check". The contract says the student sees the message, so the user-facing feedback is incomplete on the low-code side. Rows after 40 are not checked.
 
 ---
 
