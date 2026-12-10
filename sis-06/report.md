@@ -150,14 +150,14 @@ At least eight cases, T1–T8, written **before** either version was built. **Ca
 
 | ID | Category | Input | Expected | Code-based observed | Code verdict | Low-code observed | Low-code verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T1 | | | | | | | |
-| T2 | | | | | | | |
-| T3 | | | | | | | |
-| T4 | | | | | | | |
-| T5 | | | | | | | |
-| T6 | | | | | | | |
-| T7 | | | | | | | |
-| T8 | | | | | | | |
+| T1 | normal | Empty list. Test Student 1, student1@example.com, 2 | `Registered: Test Student 1, 2 seat(s). Seats left: 18`; the list has 1 row | | | | |
+| T2 | boundary | Empty list. Test Student 2, student2@example.com, 1; then Test Student 3, student3@example.com, 4 | Both accepted: `Registered: Test Student 2, 1 seat(s). Seats left: 19`, then `Registered: Test Student 3, 4 seat(s). Seats left: 15` | | | | |
+| T3 | boundary | Empty list. Test Student 4, student4@example.com, 0; then the same with 5 | `Choose 1 to 4 seats` both times; the list stays empty | | | | |
+| T4 | invalid | Empty list. Seats = "abc" (valid name and email); then an empty name; then the email student2example.com | `Choose 1 to 4 seats`; `Enter a name (2-40 characters)`; `Enter a valid email`; the list stays empty | | | | |
+| T5 | repeated | After T1. Test Student 1, student1@example.com, 1 | `This email is already registered`; student1@example.com appears in the list once | | | | |
+| T6 | repeated | After T1. Test Student 1, STUDENT1@EXAMPLE.COM, 1 | `This email is already registered` (the email check ignores case); the list is unchanged | | | | |
+| T7 | error | 18 seats taken (5 registrations: 4+4+4+4+2). Test Student 8, student8@example.com, 3 | `Only 2 seats left`; the list and seats left are unchanged | | | | |
+| T8 | boundary | Same state as T7. Test Student 9, student9@example.com, 2 | `Registered: Test Student 9, 2 seat(s). Seats left: 0` | | | | |
 
 ---
 
