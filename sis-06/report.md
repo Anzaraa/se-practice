@@ -77,32 +77,33 @@ The file in `code/` for each part (add the function name if you like: `code/logi
 
 | Part | File in `code/` | What it does |
 | --- | --- | --- |
-| Input validation | | |
-| Core logic | | |
-| User-facing output | | |
+| Input validation | `code/validate.js: validateRequest` | Trims the input and checks the name (2-40 characters), the email format (x@y.z) and seats (a whole number 1-4). Returns the cleaned values or the error message from the contract. |
+| Core logic | `code/logic.js: register` | Keeps the list in memory, rejects a duplicate email (case-insensitive), checks that the seats fit into the seats left out of 20, adds the registration and builds the confirmation. No DOM code. |
+| User-facing output | `code/output.js: showMessage, showList` | Shows the message (green for success, red for an error), the seats-left counter and the list. Uses `textContent`, never `innerHTML`. |
+
 
 ### 3.2 Build and run
 
 The commands, exactly as in `code/README.md`:
 
+
 ```text
-(paste here)
+start index.html
+python -m http.server 8000
 ```
 
 ### 3.3 Demonstration
 
-<!-- Name the screenshot(s) in evidence/ (code-....png) and say what each shows. Write below this line -->
+`evidence/code-demo.png` – the form in Chrome after a valid registration of Test Student 1, student1@example.com, 2 seats: the green message "Registered: Test Student 1, 2 seat(s). Seats left: 18", the counter "Seats left: 18 of 20" and one row in the list.
 
 ### 3.4 AI prompts, edits and my own decisions
 
 **Kind:** `prompt` (what you asked), `edit` (a substantive change to the AI's output) or `decision`
 (a choice you made yourself). At least three rows, at least one `prompt` and one `decision`.
 
-| # | Kind | What | Why |
-| --- | --- | --- | --- |
-| 1 | | | |
-| 2 | | | |
-| 3 | | | |
+| 1 | prompt | Asked Claude to write the code-based version from the contract in section 2.3, with validation, logic and output in separate files and no dependencies. | The task requires the three parts apart and the same contract as the low-code version. |
+| 2 | decision | Kept the output "seat(s)" literal as in the contract and wrote AC5 with 2 seats left instead of 1. | With n = 1 the template "Only <n> seats left" would give "Only 1 seats left"; I did not want to change the contract after writing the tests. |
+| 3 | decision | Before accepting the code I opened index.html in Chrome and ran the T1 input by hand; the message and the list matched the expected result. | I did not want to accept AI code without seeing it work myself. |
 
 ---
 
