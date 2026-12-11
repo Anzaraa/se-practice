@@ -73,3 +73,29 @@ describe("Week 12 contract: order and edges", () => {
     }
   );
 });
+describe("Week 13: the 121-minute message (#20)", () => {
+  it("C3: 121 minutes is too_long and says the limit", () => {
+    const r = run("11:30", "121");
+    expect(r.isAvailable).toBe(false);
+    expect(r.reasonCode).toBe("too_long");
+    expect(r.message).toBe(
+      "121 minutes is too long: a booking can last at most 120 minutes. Choose 120 minutes or less."
+    );
+  });
+  it("C2: 120 minutes is still available", () => {
+    const r = run("11:30", "120");
+    expect(r.isAvailable).toBe(true);
+    expect(r.reasonCode).toBe("available");
+  });
+});
+
+describe("Week 13: the message uses the entered duration (#20)", () => {
+  it("C3b: 150 minutes is too_long and names 150, not a fixed 121", () => {
+    const r = run("11:30", "150");
+    expect(r.isAvailable).toBe(false);
+    expect(r.reasonCode).toBe("too_long");
+    expect(r.message).toBe(
+      "150 minutes is too long: a booking can last at most 120 minutes. Choose 120 minutes or less."
+    );
+  });
+});
