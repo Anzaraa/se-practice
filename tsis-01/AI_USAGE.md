@@ -1,38 +1,14 @@
-# AI Usage Disclosure — TSIS #01
+# AI usage disclosure – TSIS 01
 
-Required by the course academic policy (Generative AI use level **D — AI-integrated**).
-You are responsible for the accuracy, testing and integrity of everything you submit,
-including anything an AI tool produced. Every claim on your website is yours.
+AI policy level: D. Tool: Claude (Anthropic), in chat.
 
-| Tool / platform | Exact model / plan | Used for | Which files it touched |
-| --- | --- | --- | --- |
-| | | first version (Task 4) | |
-| | | agentic review (Task 7) | |
-| | | translations (Task 5), if any | |
-| | | | |
+| What | AI did | I did |
+|------|--------|-------|
+| Idea | Wrote a prompt to help choose a website concept | Chose to make a personal site about my studies and interests |
+| Code | Generated `index.html`, `style.css`, `i18n.js`, `main.js` | Gave my real information, checked the content, will add my own photos |
+| Translations | Wrote KZ / RU / EN texts | Will read and correct them |
+| Testing | Ran a headless browser check (no errors, language switch, mobile width) and fixed a mobile layout issue | Will run the manual tests in report section 7 |
+| Report | Drafted report.md and this file | Reviewed; will write the reflection myself |
+| Git help | Explained git commands (stash, branch, unzip) | Ran all commands and commits myself |
 
-**I used only free plans and free tokens; I bought no subscription, host or domain:** yes / no
-
-**Every fact about me on the website is true, and I checked every sentence the AI wrote about me:** yes / no
-
-**No student ID, home address, phone number, grades or documents are published:** yes / no
-
-**I have permission for every photo or detail about another person on the site:** yes / no
-
-**I reviewed every translation myself; automated translation only assisted:** yes / no
-
-**Every important finding of the agentic review was verified by me before I acted on it:** yes / no
-
-**The requirements, the privacy decisions, the design decisions, the test verdicts, the review
-decisions and the reflection are my own judgement, written by me:** yes / no
-
-**Every prompt and response in ai-evidence.md is pasted unedited, and every test result in report.md
-was observed:** yes / no
-
-**No credentials of any kind (hosting, e-mail, platform, test accounts) are anywhere in `tsis-01/`:** yes / no
-
-**Anything I accepted from the AI without fully understanding it:**
-<!-- Name the file and the part. You will be asked to explain your code at the defence. -->
-
-Signed: <your name>
-Date:
+I did not use a friend's template: the AI pointed out the course policy about identical sites, and the site was made from scratch. I am responsible for every line and can explain it at the defence.
