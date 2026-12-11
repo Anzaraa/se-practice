@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anzara Nurbek</title>
+  <meta name="description" content="Personal website of Anzara Nurbek, Information Systems student at KBTU">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a href="#home" class="logo">A<span>N</span></a>
+    <button class="burger" id="burger" aria-label="Menu" aria-expanded="false">☰</button>
+    <nav id="nav">
+      <a href="#about" data-i18n="nav.about"></a>
+      <a href="#interests" data-i18n="nav.interests"></a>
+      <a href="#projects" data-i18n="nav.projects"></a>
+      <a href="#contact" data-i18n="nav.contact"></a>
+    </nav>
+    <div class="controls">
+      <div class="langs" role="group" aria-label="Language">
+        <button data-lang="kk">KZ</button>
+        <button data-lang="ru">RU</button>
+        <button data-lang="en">EN</button>
+      </div>
+      <button class="theme" id="theme" aria-label="Theme">◐</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="home" class="hero">
+      <div class="hero-text">
+        <p class="kicker" data-i18n="hero.kicker"></p>
+        <h1>Anzara<br><em>Nurbek</em></h1>
+        <p class="lead" data-i18n="hero.lead"></p>
+        <a href="#about" class="btn" data-i18n="hero.cta"></a>
+      </div>
+      <figure class="polaroid tilt-r">
+        <img src="img/photo.jpg" alt="" data-i18n-alt="hero.photoAlt">
+        <figcaption data-i18n="hero.caption"></figcaption>
+      </figure>
+    </section>
+
+    <section id="about">
+      <h2 class="title"><span>01</span><b data-i18n="about.title"></b></h2>
+      <div class="story">
+        <figure class="polaroid tilt-l">
+          <img src="img/childhood.jpg" alt="" data-i18n-alt="about.photoAlt">
+          <figcaption data-i18n="about.caption"></figcaption>
+        </figure>
+        <ol class="reel">
+          <li><h3 data-i18n="about.s1.t"></h3><p data-i18n="about.s1.p"></p></li>
+          <li><h3 data-i18n="about.s2.t"></h3><p data-i18n="about.s2.p"></p></li>
+          <li><h3 data-i18n="about.s3.t"></h3><p data-i18n="about.s3.p"></p></li>
+          <li><h3 data-i18n="about.s4.t"></h3><p data-i18n="about.s4.p"></p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="interests">
+      <h2 class="title"><span>02</span><b data-i18n="interests.title"></b></h2>
+      <div class="cards">
+        <article class="card"><img src="img/films.jpg" alt="" data-i18n-alt="interests.films.t"><h3 data-i18n="interests.films.t"></h3><p data-i18n="interests.films.p"></p></article>
+        <article class="card"><img src="img/music.jpg" alt="" data-i18n-alt="interests.music.t"><h3 data-i18n="interests.music.t"></h3><p data-i18n="interests.music.p"></p></article>
+        <article class="card"><img src="img/style.jpg" alt="" data-i18n-alt="interests.style.t"><h3 data-i18n="interests.style.t"></h3><p data-i18n="interests.style.p"></p></article>
+        <article class="card"><img src="img/travel.jpg" alt="" data-i18n-alt="interests.travel.t"><h3 data-i18n="interests.travel.t"></h3><p data-i18n="interests.travel.p"></p></article>
+      </div>
+    </section>
+
+    <section id="projects">
+      <h2 class="title"><span>03</span><b data-i18n="projects.title"></b></h2>
+      <div class="tickets">
+        <article class="ticket"><small data-i18n="projects.p1.tag"></small><h3 data-i18n="projects.p1.t"></h3><p data-i18n="projects.p1.p"></p></article>
+        <article class="ticket"><small data-i18n="projects.p2.tag"></small><h3 data-i18n="projects.p2.t"></h3><p data-i18n="projects.p2.p"></p></article>
+        <article class="ticket"><small data-i18n="projects.p3.tag"></small><h3 data-i18n="projects.p3.t"></h3><p data-i18n="projects.p3.p"></p></article>
+        <article class="ticket"><small data-i18n="projects.p4.tag"></small><h3 data-i18n="projects.p4.t"></h3><p data-i18n="projects.p4.p"></p></article>
+        <article class="ticket"><small data-i18n="projects.p5.tag"></small><h3 data-i18n="projects.p5.t"></h3><p data-i18n="projects.p5.p"></p></article>
+      </div>
+    </section>
+
+    <section id="contact">
+      <h2 class="title"><span>04</span><b data-i18n="contact.title"></b></h2>
+      <p class="lead" data-i18n="contact.text"></p>
+      <a class="btn" href="https://github.com/Anzaraa" target="_blank" rel="noopener">GitHub · Anzaraa</a>
+    </section>
+  </main>
+
+  <footer><p>© 2026 Anzara Nurbek · <span data-i18n="footer"></span></p></footer>
+
+  <script src="js/i18n.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

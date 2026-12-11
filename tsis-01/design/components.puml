@@ -1,0 +1,7 @@
+@startuml
+[index.html] --> [css/style.css]
+[index.html] --> [js/i18n.js]
+[index.html] --> [js/main.js]
+[js/main.js] --> [js/i18n.js] : uses TRANSLATIONS
+[js/main.js] --> [localStorage] : lang, theme
+@enduml

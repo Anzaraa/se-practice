@@ -1,0 +1,62 @@
+[
+ [
+  "T1",
+  "no console errors",
+  "Pass"
+ ],
+ [
+  "T2",
+  "kk heading",
+  "Pass"
+ ],
+ [
+  "T3",
+  "ru heading",
+  "Pass"
+ ],
+ [
+  "T4",
+  "en heading",
+  "Pass"
+ ],
+ [
+  "T6",
+  "two-column hero at 1366",
+  "Pass"
+ ],
+ [
+  "T8",
+  "dark theme on",
+  "Pass"
+ ],
+ [
+  "T9",
+  "language remembered",
+  "Pass"
+ ],
+ [
+  "T10",
+  "theme remembered",
+  "Pass"
+ ],
+ [
+  "T5",
+  "no horizontal scroll at 390",
+  "Pass"
+ ],
+ [
+  "T7",
+  "burger opens and closes",
+  "Pass"
+ ],
+ [
+  "T11",
+  "no ID/phone in files",
+  "Pass"
+ ],
+ [
+  "T12",
+  "external link has noopener",
+  "Pass"
+ ]
+]
