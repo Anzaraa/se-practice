@@ -1,0 +1,61 @@
+# week-13/submission.yml — your declaration for this lab.
+#
+# Facts only. Every explanation goes in lab-report.md; nothing here repeats prose.
+# Fill every value. Check it before you push:
+#
+#     python tests/validate_submission.py
+#
+# The validator checks shape, never quality. A green run is the floor, not the grade.
+# If you cannot run Python, fill the file by hand against the comments — a malformed
+# file costs you nothing if the content is there.
+
+schema: 1
+week: "13"
+
+student:
+  name: Anzara Nurbek
+  student_id: 24B031941
+  github: Anzaraa
+
+assistant:
+  tool: Claude
+  model: Claude Opus 5.5
+
+project:
+  starting_point: week-12
+  baseline_commit: 7995e97
+  language: ts
+
+workflow:
+  issues: [19, 20]
+  pull_request: 21
+  reviewer: elizat-nurdymbek
+  reviewed_pr: https://github.com/elizat-nurdymbek/se-practice/pull/20
+  decision: merged
+
+counts:
+  cases_pass: 7
+  findings: 4
+  findings_confirmed: 4
+
+checker:
+  # Numbers from YOUR last run of: python tests/check_workflow.py
+  # They must add up to the number of checks it runs (21).
+  pass: 21
+  fail: 0
+  error: 0
+  commit: 4083217
+  known_fails: []
+
+review_findings:
+  - "Comment 1 on PR #21 (decide.ts): 'or split the booking' could suggest a split whose second part overlaps B2 14:00-15:00 - removed in a9f1a2b"
+  - "C3: testing only 121 would also pass a hard-coded '121 minutes'; the reviewer asked for 150, so C3b was added in c185dc3"
+  - "Comment 3 on PR #21 (contract.test.ts): toBe already pins the whole message, so the two toContain checks could never fail alone - removed in eacdf03"
+
+honesty:
+  not_self_approved: yes
+  reviewer_never_pushed: yes
+  booking_decisions_unchanged: yes
+  merged_only_through_gate: yes
+  outputs_unedited: yes
+  ai_usage_disclosed: yes
