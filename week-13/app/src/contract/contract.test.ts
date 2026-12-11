@@ -81,8 +81,6 @@ describe("Week 13: the 121-minute message (#20)", () => {
     expect(r.message).toBe(
       "121 minutes is too long: a booking can last at most 120 minutes. Choose 120 minutes or less, or split the booking."
     );
-    expect(r.message).toContain("121");
-    expect(r.message).toContain("120");
   });
   it("C2: 120 minutes is still available", () => {
     const r = run("11:30", "120");
