@@ -50,7 +50,7 @@ export function checkRequest(input: CheckInput): CheckResult {
   const d = decide(v.start, v.end, v.durationMinutes, v.now, input.roomBlocked, input.bookings);
   const messages: Record<Exclude<ReasonCode, "invalid_time">, string> = {
     past_time: `Choose a start time later than now (${fmtClock(v.now)}).`,
-    too_long: `${v.durationMinutes} minutes is too long: a booking can last at most ${MAX_DURATION} minutes. Choose ${MAX_DURATION} minutes or less, or split the booking.`,
+    too_long: `${v.durationMinutes} minutes is too long: a booking can last at most ${MAX_DURATION} minutes. Choose ${MAX_DURATION} minutes or less.`,
     room_blocked: `${ROOM_NAME} is blocked.`,
     overlap: d.booking
       ? `Overlaps the booking ${fmtClock(d.booking.start)}-${fmtClock(d.booking.end)}.`

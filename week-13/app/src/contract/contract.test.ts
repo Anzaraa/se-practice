@@ -79,7 +79,7 @@ describe("Week 13: the 121-minute message (#20)", () => {
     expect(r.isAvailable).toBe(false);
     expect(r.reasonCode).toBe("too_long");
     expect(r.message).toBe(
-      "121 minutes is too long: a booking can last at most 120 minutes. Choose 120 minutes or less, or split the booking."
+      "121 minutes is too long: a booking can last at most 120 minutes. Choose 120 minutes or less."
     );
   });
   it("C2: 120 minutes is still available", () => {
@@ -95,7 +95,7 @@ describe("Week 13: the message uses the entered duration (#20)", () => {
     expect(r.isAvailable).toBe(false);
     expect(r.reasonCode).toBe("too_long");
     expect(r.message).toBe(
-      "150 minutes is too long: a booking can last at most 120 minutes. Choose 120 minutes or less, or split the booking."
+      "150 minutes is too long: a booking can last at most 120 minutes. Choose 120 minutes or less."
     );
   });
 });
