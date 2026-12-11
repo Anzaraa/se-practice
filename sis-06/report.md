@@ -451,6 +451,4 @@ At least **two** complete exchanges.
 
 Use the same IDs as `known_fails` in `submission.yml`. Write `none` if the run is clean.
 
-| Check | Why it stays |
-| --- | --- |
-| | |
+| none | The last run of `python tests/check_sis.py` (commit a650138) passed 22 of 22 checks. |

@@ -42,10 +42,10 @@ decision:
   release: ready-with-conditions
 
 checker:
-  pass: [FILL]
-  fail: [FILL]
-  error: [FILL]
-  commit: [FILL]
+  pass: 22
+  fail: 0
+  error: 0
+  commit: a650138
   known_fails: []
 
 review_findings:
