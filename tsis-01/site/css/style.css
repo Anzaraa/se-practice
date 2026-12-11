@@ -1,0 +1,135 @@
+/* Editorial / cinema style: cream paper, burgundy ink, polaroid photos, film-reel timeline, ticket cards */
+:root {
+  --paper: #f6efe4;
+  --ink: #2a1d1f;
+  --accent: #8c1c2f;
+  --soft: #e7d8c3;
+  --card: #fffaf2;
+  --muted: #6d5b56;
+}
+body.dark {
+  --paper: #1b1416;
+  --ink: #f3e9dc;
+  --accent: #e0697d;
+  --soft: #3a2a2d;
+  --card: #261c1f;
+  --muted: #bfaea6;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  line-height: 1.6;
+  transition: background .3s, color .3s;
+}
+h1, h2, h3, .logo { font-family: Georgia, "Times New Roman", serif; }
+img { display: block; max-width: 100%; }
+
+/* Top bar */
+.topbar {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: 1.5rem;
+  padding: .8rem 5vw;
+  background: var(--paper);
+  border-bottom: 2px solid var(--ink);
+}
+.logo { font-size: 1.6rem; font-weight: bold; color: var(--ink); text-decoration: none; }
+.logo span { color: var(--accent); font-style: italic; }
+nav { display: flex; gap: 1.4rem; margin-left: auto; }
+nav a { color: var(--ink); text-decoration: none; font-size: .95rem; letter-spacing: .04em; text-transform: uppercase; }
+nav a:hover { color: var(--accent); }
+.controls { display: flex; gap: .6rem; align-items: center; }
+.langs { display: flex; border: 1.5px solid var(--ink); border-radius: 999px; overflow: hidden; }
+.langs button, .theme, .burger {
+  background: none; border: none; color: var(--ink); cursor: pointer; font: inherit; font-size: .85rem;
+}
+.langs button { padding: .3rem .7rem; }
+.langs button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.theme { font-size: 1.3rem; }
+.burger { display: none; font-size: 1.5rem; margin-left: auto; }
+
+/* Sections */
+main section { padding: 5rem 5vw; max-width: 1150px; margin: 0 auto; }
+.title { display: flex; align-items: baseline; gap: 1rem; font-size: 2.4rem; margin-bottom: 2.5rem; }
+.title span { font-size: 1rem; color: var(--accent); border: 1.5px solid var(--accent); border-radius: 50%; padding: .35rem .55rem; font-family: inherit; }
+.lead { font-size: 1.15rem; color: var(--muted); max-width: 38rem; margin: 1.2rem 0 2rem; }
+.btn {
+  display: inline-block; padding: .8rem 1.6rem;
+  background: var(--accent); color: #fff; text-decoration: none;
+  border-radius: 999px; font-weight: 600; transition: transform .2s;
+}
+.btn:hover { transform: translateY(-3px); }
+
+/* Hero */
+.hero { display: grid; grid-template-columns: 1.3fr 1fr; gap: 3rem; align-items: center; min-height: 85vh; }
+.kicker { text-transform: uppercase; letter-spacing: .3em; font-size: .8rem; color: var(--accent); }
+.hero h1 { font-size: clamp(3rem, 8vw, 6rem); line-height: 1; margin-top: .6rem; }
+.hero h1 em { color: var(--accent); }
+
+/* Polaroid photos */
+.polaroid {
+  background: #fff; padding: .9rem .9rem 2.8rem;
+  box-shadow: 0 12px 30px rgba(0,0,0,.18);
+  position: relative; max-width: 360px; justify-self: center;
+}
+.polaroid img { aspect-ratio: 4/5; object-fit: cover; width: 100%; }
+.polaroid figcaption {
+  position: absolute; bottom: .8rem; left: 0; right: 0; text-align: center;
+  font-family: "Brush Script MT", "Segoe Script", cursive; font-size: 1.3rem; color: #3a2a2d;
+}
+.tilt-r { transform: rotate(3deg); }
+.tilt-l { transform: rotate(-3deg); }
+
+/* About: film reel timeline */
+.story { display: grid; grid-template-columns: 1fr 1.4fr; gap: 3rem; align-items: start; }
+.reel { list-style: none; border-left: 14px dashed var(--ink); padding-left: 1.8rem; }
+.reel li { background: var(--card); padding: 1.2rem 1.4rem; margin-bottom: 1.2rem; border-radius: 6px; box-shadow: 0 3px 0 var(--soft); }
+.reel h3 { color: var(--accent); margin-bottom: .3rem; }
+
+/* Interests */
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.4rem; }
+.card { background: var(--card); border-radius: 8px; overflow: hidden; box-shadow: 0 4px 14px rgba(0,0,0,.08); transition: transform .25s; }
+.card:hover { transform: translateY(-6px) rotate(-1deg); }
+.card img { aspect-ratio: 1; object-fit: cover; width: 100%; filter: sepia(.15); }
+.card h3, .card p { padding: 0 1.1rem; }
+.card h3 { margin-top: 1rem; }
+.card p { padding-bottom: 1.2rem; color: var(--muted); font-size: .95rem; }
+
+/* Projects as tickets */
+.tickets { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.4rem; }
+.ticket {
+  background: var(--card); padding: 1.4rem 1.6rem 1.4rem 2.2rem; position: relative;
+  border: 1.5px solid var(--ink); border-radius: 10px;
+}
+.ticket::before, .ticket::after {
+  content: ""; position: absolute; left: -12px; width: 22px; height: 22px;
+  background: var(--paper); border: 1.5px solid var(--ink); border-radius: 50%; top: calc(50% - 11px);
+}
+.ticket::after { left: auto; right: -12px; }
+.ticket small { color: var(--accent); text-transform: uppercase; letter-spacing: .12em; font-size: .72rem; }
+.ticket h3 { margin: .3rem 0 .4rem; }
+.ticket p { color: var(--muted); font-size: .95rem; }
+
+footer { text-align: center; padding: 2rem; border-top: 2px solid var(--ink); color: var(--muted); font-size: .9rem; }
+
+/* Tablet */
+@media (max-width: 900px) {
+  .cards { grid-template-columns: repeat(2, 1fr); }
+  .hero, .story { grid-template-columns: 1fr; }
+  .hero { min-height: auto; }
+}
+/* Phone */
+@media (max-width: 680px) {
+  .burger { display: block; }
+  .topbar { flex-wrap: wrap; gap: .5rem; padding: .7rem 4vw; }
+  .langs button { padding: .25rem .5rem; }
+  .controls { order: 2; }
+  nav { display: none; order: 3; width: 100%; flex-direction: column; gap: .8rem; padding: .6rem 0; }
+  nav.open { display: flex; }
+  main section { padding: 3rem 6vw; }
+  .title { font-size: 1.8rem; }
+  .cards { grid-template-columns: 1fr; }
+  .polaroid { max-width: 280px; }
+}
