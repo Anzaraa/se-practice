@@ -1,0 +1,41 @@
+diff --git a/week-13/app/src/contract/contract.test.ts b/week-13/app/src/contract/contract.test.ts
+index e587e88..fa50826 100644
+--- a/week-13/app/src/contract/contract.test.ts
++++ b/week-13/app/src/contract/contract.test.ts
+@@ -72,4 +72,21 @@ describe("Week 12 contract: order and edges", () => {
+       expect(run("11:30", d).reasonCode).toBe("invalid_time");
+     }
+   );
+-});
+\ No newline at end of file
++});
++describe("Week 13: the 121-minute message (#20)", () => {
++  it("C3: 121 minutes is too_long and says the limit", () => {
++    const r = run("11:30", "121");
++    expect(r.isAvailable).toBe(false);
++    expect(r.reasonCode).toBe("too_long");
++    expect(r.message).toBe(
++      "121 minutes is too long: a booking can last at most 120 minutes. Choose 120 minutes or less, or split the booking."
++    );
++    expect(r.message).toContain("121");
++    expect(r.message).toContain("120");
++  });
++  it("C2: 120 minutes is still available", () => {
++    const r = run("11:30", "120");
++    expect(r.isAvailable).toBe(true);
++    expect(r.reasonCode).toBe("available");
++  });
++});
+diff --git a/week-13/app/src/contract/decide.ts b/week-13/app/src/contract/decide.ts
+index dbf3aa9..d8b68c3 100644
+--- a/week-13/app/src/contract/decide.ts
++++ b/week-13/app/src/contract/decide.ts
+@@ -50,7 +50,7 @@ export function checkRequest(input: CheckInput): CheckResult {
+   const d = decide(v.start, v.end, v.durationMinutes, v.now, input.roomBlocked, input.bookings);
+   const messages: Record<Exclude<ReasonCode, "invalid_time">, string> = {
+     past_time: `Choose a start time later than now (${fmtClock(v.now)}).`,
+-    too_long: `A booking can last at most ${MAX_DURATION} minutes.`,
++    too_long: `${v.durationMinutes} minutes is too long: a booking can last at most ${MAX_DURATION} minutes. Choose ${MAX_DURATION} minutes or less, or split the booking.`,
+     room_blocked: `${ROOM_NAME} is blocked.`,
+     overlap: d.booking
+       ? `Overlaps the booking ${fmtClock(d.booking.start)}-${fmtClock(d.booking.end)}.`
