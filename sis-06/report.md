@@ -178,55 +178,38 @@ At least eight cases, T1–T8, written **before** either version was built. **Ca
 How you made sure the assistant made no automatic changes, and what it was given:
 
 <!-- Write below this line -->
-The review was done in a Claude chat. The assistant had no access to my repository or terminal: I uploaded copies of `code/index.html`, `code/validate.js`, `code/logic.js`, `code/output.js` and `report.md`, and it could only read them. I made every change myself afterwards, and `git diff` shows only the edits described in §6.3 and §6.4.
+The review was done in a Claude chat on claude.ai (Claude Sonnet 5.5). The assistant had no access to my repository or terminal: I uploaded copies of `code/index.html`, `code/validate.js`, `code/logic.js` and `code/output.js`, and it could only read them. A first, informal pass on the same files happened earlier without a written prompt; I re-ran the review with the explicit read-only prompt below, and its answer is pasted here. I made every change myself afterwards, and `git diff` shows only the edits described in §6.3 and §6.4.
 
 What you sent, exactly:
 
-``text
-Message 1: uploaded code/index.html and report.md (no text).
-Message 2 (after Claude asked for the JavaScript files): uploaded code/logic.js, code/output.js and code/validate.js (no text).
+```text
+Review the four files I uploaded (code/index.html, code/validate.js, code/logic.js, code/output.js) read-only: do not change or rewrite any file. Look at five areas: correctness, security, maintainability, testing and failure handling. For each possible problem give the area, the file and how I can check it myself.
 ```
-
 
 The answer, pasted unedited:
 
 ```text
-Прочитала все четыре файла. Ниже ревью, ничего в ваших файлах я не меняла. Это **кандидаты в находки**: вы должны сами проверить каждую и только потом ставить метку. Запишите, что открыли или запустили.
+Read-only review of the four files as you uploaded them: code/index.html, code/validate.js, code/logic.js and code/output.js. I did not change or rewrite any file.
 
-## Находки на проверку
+1. Correctness, code/logic.js: the capacity message is built as "Only " + left + " seats left", so with 1 seat left it says "Only 1 seats left" and with 0 left "Only 0 seats left". T7 only covers 2 seats left. Check: register 4+4+4+4+3 seats with five different emails, then ask for 2 seats.
 
-| # | Что нашла | Area | Как проверить | Ожидаемая метка |
-| --- | --- | --- | --- | --- |
-| 1 | `logic.js`: `"Only " + left + " seats left"` даёт «Only 1 seats left» и «Only 0 seats left». Тесты это не ловят, T7 проверяет только 2 места. | correctness | Занять 19 мест (4+4+4+4+3, разные email), затем попросить 2 места. Потом занять все 20 и попросить 1. | confirmed, если увидите «Only 1 seats left». Evidence: `code/logic.js`, строка с «Only». |
-| 2 | `validate.js`: регэксп email пропускает `a@b..c`, `a@-.c` и подобное. Контракт требует «x@y.z», так что вопрос в том, достаточно ли этого. | correctness | В поле email ввести `a@b..c` с валидными именем и местами. | confirmed, если регистрация прошла. Тогда вывод: проверка слабая, но в рамках контракта. |
-| 3 | `logic.js`: данные хранятся только в памяти страницы. После F5 список пропадает, а два окна не делят места. Вместимость не защищена между пользователями. | failure handling | Зарегистрировать заявку, нажать F5. Открыть вторую вкладку. | confirmed. Это ограничение дизайна, а не баг. Запишите в «Remaining limitations» раздела 9. |
-| 4 | Автотестов в `code/` нет, хотя `logic.js` и `validate.js` экспортируют функции через `module.exports`. Все T1–T8 прогоняются руками. | testing | `ls code/` | confirmed, если нет файла тестов. |
-| 5 | `index.html`: блок `<div id="message">` без `role="status"` и `aria-live`. Скринридер не озвучит сообщение об ошибке. | failure handling | Прочитать `index.html`. | confirmed по тексту файла. |
-| 6 | Длина email не ограничена (имя ограничено 40). Строка в 10 000 символов примет форму. | correctness | Вставить длинный email (например, 300 символов `a`+`@b.co`). | confirmed или unsupported, смотря что увидите. |
-| 7 | `seats`: значение `02` принимается как 2 (регэксп `^\d+$`). Контракт говорит «целое число 1–4», так что это скорее допустимо. | correctness | Ввести `02` в места. | plausible, если принято и вы решите, что это не дефект. |
+2. Correctness, code/validate.js: the email pattern ^[^\s@]+@[^\s@]+\.[^\s@]+$ accepts addresses with two dots in a row, such as a@b..c. Check: submit a valid name, 1 seat and the email a@b..c.
 
-**Что я не нашла:** XSS. `output.js` использует `textContent`, это видно по коду. Проверьте руками: введите имя `<b>x</b>`, оно должно показаться как текст. Результат пригодится в разделе 7.2.
+3. Failure handling, code/logic.js: registrations are kept in a JavaScript array in page memory, so F5 loses all of them and two tabs do not share the 20 seats. Check: register once, press F5 and look at the list.
 
-**Одно замечание про `index.html`:** `const event = createEvent();` затеняет глобальное `window.event`. Работает (все тесты прошли), но это ловушка. Это единственное, что я бы поставила как `plausible`, а не `confirmed`.
+4. Testing, code/: there is no automated test file, although logic.js and validate.js export their functions with module.exports. Check: run ls code/.
 
-## Две правки для 6.3 и 6.4
+5. Failure handling, code/index.html: the message div has no role="status" or aria-live attribute, so a screen reader would not announce success or error messages. Check: read the div with id="message".
 
-**Правка 1 (находка 1).** Заменить сообщение при нехватке мест:
+6. Correctness, code/validate.js: the email has no maximum length, while the name is limited to 40 characters. Check: submit an email of about 300 characters.
 
-```js
-const msg = left === 0 ? "No seats left"
-  : left === 1 ? "Only 1 seat left"
-  : "Only " + left + " seats left";
-return { ok: false, message: msg };
-```
+7. Security, code/output.js: user text is written with textContent, never innerHTML, so typed HTML should be shown as plain text and I see no injection point. Check: use <b>x</b> as the name; it should appear literally, not in bold. I found no keys, passwords or external scripts in the four files.
 
-Осторожно: это меняет формулировку контракта, а на low-code аналогичная формула не меняется. Тогда в таблице T7 и T8 по-прежнему PASS (там ровно 2 места), но в разделе 9 нужно записать расхождение между версиями. Если не хотите менять контракт, берите другую находку.
+8. Security, code/logic.js and code/index.html: there is no login, rate limit or captcha, so anyone with the page can register with invented emails until all 20 seats are taken. Check: register five requests with made-up emails and watch the counter reach 0.
 
-**Правка 2 (находка 5).** Без изменения поведения:
+9. Maintainability, code/index.html: the inline script declares const event = createEvent(), which shadows the browser's global window.event. It works now but is easy to confuse later. Check: read the inline script at the end of index.html.
 
-```html
-<div id="message" class="msg" role="status" aria-live="polite"></div>
-```
+Label each item yourself only after you have opened the file or run the check.
 ```
 
 ### 6.2 The findings, investigated
@@ -247,113 +230,73 @@ evidence names a file in `code/` or a test case (T1…).
 
 ### 6.3 The first fix
 
-**Finding:** #?
+**Finding:** #5
 
-**What I changed, and why:**
+**What I changed, and why:** I added `role="status"` and `aria-live="polite"` to the message `<div>` in `code/index.html`, so that a screen reader announces the success and error messages. The wording of the messages, the rules and the behaviour of the page are unchanged.
 
 The diff (`git diff`), or `not feasible` and why:
 
 ```text
-(paste here)
+diff --git a/sis-06/code/index.html b/sis-06/code/index.html
+index 4866ad6..9775b53 100644
+--- a/sis-06/code/index.html
++++ b/sis-06/code/index.html
+@@ -30,7 +30,7 @@
+     <button type="submit">Register</button>
+   </form>
+ 
+-  <div id="message" class="msg"></div>
++  <div id="message" class="msg" role="status" aria-live="polite"></div>
+   <div id="counter"></div>
+ 
+   <table>
 ```
 
 The re-test (the real output, or the T-cases run again and their results):
 
 ```text
-(paste here)
+T1 after the change (index.html, F5, Test Student 1, student1@example.com, 2): the page showed
+"Registered: Test Student 1, 2 seat(s). Seats left: 18", the counter "Seats left: 18 of 20" and one row in the list: PASS (evidence/code-fix1-T1.png).
 ```
-
-### 6.4 The second fix
 
 ### 6.4 The second fix
 
 **Finding:** #4
 
-**What I changed, and why:** I added `code/test_logic.js`, an automated test that runs the eight cases T1-T8 from §5 against `logic.js` and `validate.js` with Node's built-in `assert`, so the rules can be re-checked with one command instead of by hand. Claude drafted the file; I checked every expected message against the §5 table before saving it. The behaviour of the page is unchanged.
+**What I changed, and why:** I added `code/test_logic.js`, an automated test that runs the eight cases T1-T8 from §5 against `logic.js` and `validate.js` with Node's built-in `assert`, so the rules can be re-checked with one command instead of by hand. I also documented it in `code/README.md`: the file table lists the test, a new "Test" section gives the command, and the first paragraph says Node.js is needed only for the tests. Claude drafted the test file; I checked every expected message against the §5 table before saving it. The behaviour of the page is unchanged.
 
 The diff (`git diff`), or `not feasible` and why:
 
 ```text
-diff --git a/sis-06/code/test_logic.js b/sis-06/code/test_logic.js
-new file mode 100644
-index 0000000..780e45e
---- /dev/null
-+++ b/sis-06/code/test_logic.js
-@@ -0,0 +1,74 @@
-+// test_logic.js - T1-T8 from the report run against logic.js and validate.js.
-+// Run: node code/test_logic.js
-+const assert = require("assert");
-+const { createEvent, seatsLeft, register } = require("./logic.js");
-+const { validateRequest } = require("./validate.js");
+diff --git a/sis-06/code/README.md b/sis-06/code/README.md
+index afb00e9..59f971a 100644
+--- a/sis-06/code/README.md
++++ b/sis-06/code/README.md
+@@ -1,7 +1,7 @@
+ # EventSeat - code-based version
+ 
+ Register for a campus event with 1-4 seats (capacity 20). Plain HTML and JavaScript,
+-no framework, no third-party dependencies, nothing to install.
++no framework, no third-party dependencies, nothing to install (Node.js is needed only for the tests).
+ 
+ | File | Part |
+ | --- | --- |
+@@ -9,6 +9,7 @@ no framework, no third-party dependencies, nothing to install.
+ | `logic.js` | core rules: capacity, duplicate email, seats left (`register`) |
+ | `output.js` | user-facing output: message and list (`showMessage`, `showList`) |
+ | `index.html` | the page that connects the three parts |
++| `test_logic.js` | automated tests: T1-T8 from the report, run with Node (`node test_logic.js`) |
+ 
+ ## Run
+ 
+@@ -26,3 +27,7 @@ python -m http.server 8000
+ 
+ The list is kept in memory: reloading the page starts again with 20 free seats.
+ All test data is fictional (`student1@example.com`, ...).
 +
-+function reg(ev, name, email, seats) {
-+  return register(ev, { name, email, seats }, validateRequest);
-+}
-+function fill18(ev) {
-+  [4, 4, 4, 4, 2].forEach((s, i) => {
-+    const r = reg(ev, "Test Student " + (10 + i), "student" + (10 + i) + "@example.com", String(s));
-+    assert.strictEqual(r.ok, true);
-+  });
-+}
-+const tests = {
-+  T1() {
-+    const ev = createEvent();
-+    const r = reg(ev, "Test Student 1", "student1@example.com", "2");
-+    assert.strictEqual(r.message, "Registered: Test Student 1, 2 seat(s). Seats left: 18");
-+    assert.strictEqual(ev.registrations.length, 1);
-+  },
-+  T2() {
-+    const ev = createEvent();
-+    assert.strictEqual(reg(ev, "Test Student 2", "student2@example.com", "1").message,
-+      "Registered: Test Student 2, 1 seat(s). Seats left: 19");
-+    assert.strictEqual(reg(ev, "Test Student 3", "student3@example.com", "4").message,
-+      "Registered: Test Student 3, 4 seat(s). Seats left: 15");
-+  },
-+  T3() {
-+    const ev = createEvent();
-+    ["0", "5"].forEach((s) =>
-+      assert.strictEqual(reg(ev, "Test Student 4", "student4@example.com", s).message, "Choose 1 to 4 seats"));
-+    assert.strictEqual(ev.registrations.length, 0);
-+  },
-+  T4() {
-+    const ev = createEvent();
-+    assert.strictEqual(reg(ev, "Test Student 5", "student5@example.com", "abc").message, "Choose 1 to 4 seats");
-+    assert.strictEqual(reg(ev, "", "student5@example.com", "1").message, "Enter a name (2-40 characters)");
-+    assert.strictEqual(reg(ev, "Test Student 5", "student2example.com", "1").message, "Enter a valid email");
-+    assert.strictEqual(ev.registrations.length, 0);
-+  },
-+  T5() {
-+    const ev = createEvent();
-+    reg(ev, "Test Student 1", "student1@example.com", "2");
-+    assert.strictEqual(reg(ev, "Test Student 1", "student1@example.com", "1").message, "This email is already registered");
-+    assert.strictEqual(ev.registrations.length, 1);
-+  },
-+  T6() {
-+    const ev = createEvent();
-+    reg(ev, "Test Student 1", "student1@example.com", "2");
-+    assert.strictEqual(reg(ev, "Test Student 1", "STUDENT1@EXAMPLE.COM", "1").message, "This email is already registered");
-+    assert.strictEqual(ev.registrations.length, 1);
-+  },
-+  T7() {
-+    const ev = createEvent();
-+    fill18(ev);
-+    assert.strictEqual(reg(ev, "Test Student 8", "student8@example.com", "3").message, "Only 2 seats left");
-+    assert.strictEqual(ev.registrations.length, 5);
-+    assert.strictEqual(seatsLeft(ev), 2);
-+  },
-+  T8() {
-+    const ev = createEvent();
-+    fill18(ev);
-+    assert.strictEqual(reg(ev, "Test Student 9", "student9@example.com", "2").message,
-+      "Registered: Test Student 9, 2 seat(s). Seats left: 0");
-+  },
-+};
-+let failed = 0;
-+for (const [id, fn] of Object.entries(tests)) {
-+  try { fn(); console.log(id + " PASS"); }
-+  catch (e) { failed++; console.log(id + " FAIL - " + e.message); }
-+}
-+process.exit(failed ? 1 : 0);
++## Test
++
++From the `sis-06/code` folder, run `node test_logic.js`. It prints `T1 PASS` ... `T8 PASS` and exits with code 1 if any case fails.
 \ No newline at end of file
 ```
 
@@ -394,7 +337,7 @@ T8 PASS
 | Injection or XSS | `output.js` writes user text with `textContent`, never `innerHTML`. Typed `<b>x</b>` as the name and submitted it with a valid email and 1 seat. | ok | `code/output.js`; `evidence/code-xss.png`: the text `<b>x</b>` is shown literally in the green message and in the list, not as bold HTML |
 | Permissions | The code-based page has no login or roles (out of scope in §2.1). Opened "Настройки доступа" of the Google Sheet: general access is "Доступ ограничен", so only the owner and people added by name can open or edit the sheet. | ok | `evidence/lowcode-sheet-sharing.png`: the sharing dialog of the sheet shows restricted access |
 | Public sharing | Opened the published-form settings in Google Forms: "Принимать ответы" is on and respondents are set to "Доступно по ссылке"; the response spreadsheet is restricted ("Доступ ограничен"). | issue | `evidence/lowcode-sharing.png`: anyone with the form link can submit, with no login, captcha or limit on the number of responses, so fake registrations could fill all 20 seats (§7.1 "Likely misuse"). The spreadsheet with names and emails is not public. |
-| Secrets | `git grep -iE "key|token|secret|password"` in the repository; listed `code/` with `ls code/`. | ok | The only matches are in task files (`README.md`, `report.md`, `submission.yml`, `tests/*.py`), where the words are text or checker code; no match in `code/`, no `.env` file in `code/` |
+| Secrets | Ran `git grep -iE` for the words key, token, secret and password in the repository; listed `code/` with `ls code/`. | ok | The only matches are in task files (`README.md`, `report.md`, `submission.yml`, `tests/*.py`), where the words are text or checker code; no match in `code/`, no `.env` file in `code/` |
 
 
 ### 7.3 SAST, DAST and SCA
@@ -470,7 +413,7 @@ The code-based version passes all eight test cases (T1-T8), both by hand and wit
 
 The AI helped most with the code. Claude Opus 5.5 (claude-opus-5-5) wrote the three JavaScript files from the §2.3 contract (§3.4). They passed T1–T8, so I spent 0 minutes debugging the code (§8.1). Claude Opus 5.5 (claude-opus-5-5) reviewed it and found five problems I could confirm, like #1 and #2 (§6.2). It also drafted test_logic.js, which passes 8/8 (§6.4).
 The AI made mistakes in the spreadsheet. It told me to rename the sheet in the Check formulas, and I got #REF! errors. Its advice to delete a row moved the references to the wrong rows (§8.2, Maintainability). Fixing this was part of my 40 minutes of low-code debugging (§8.1). I left its long-email idea out of §6.2 because my test didn't give a clear answer.
-I didn't just trust the AI. I ran T1–T8 by hand on both versions (§5). I proved #1 and #2 with screenshots (code-finding1.png, code-finding2.png, §6.2). For security I ran git grep, tested the name field (code-xss.png) and checked the sharing settings (§7.2). I said no to the AI's fix for #1 because it would change the contract (§9.1). 
+I didn't just trust the AI. I ran T1–T8 by hand on both versions (§5). For security I ran git grep, tested the name field (code-xss.png) and checked the sharing settings (§7.2).
 
 **Next improvement:**
 Next time I would fix finding #3 by saving the registrations somewhere outside the page, so they are not lost when the page reloads, and I would add a test for it.
