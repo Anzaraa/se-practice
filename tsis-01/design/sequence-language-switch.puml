@@ -1,0 +1,13 @@
+@startuml
+actor Visitor
+participant "Language button" as B
+participant "main.js setLang()" as S
+participant "TRANSLATIONS (i18n.js)" as T
+participant "localStorage" as L
+Visitor -> B : click "RU"
+B -> S : setLang("ru")
+S -> T : read dictionary "ru"
+S -> S : update [data-i18n] texts and alt
+S -> L : save("lang", "ru")
+S --> Visitor : page in Russian
+@enduml

@@ -34,6 +34,8 @@ Content is truthful and only what I want public: my name, university and program
 
 **Visual idea:** "cinema and magazine" style connected to my interests — cream paper colour, burgundy accent, serif headings, polaroid-style photos, a film-reel timeline for About, and ticket-shaped project cards.
 
+Source files: `design/sitemap.puml`, `design/wireframe-desktop.puml`, `design/wireframe-mobile.puml`, `design/sequence-language-switch.puml`, `design/components.puml`.
+
 **Wireframe (desktop / mobile):**
 ```
 Desktop                         Mobile
@@ -89,15 +91,17 @@ Every visible string has a key in all three dictionaries, and image `alt` texts 
 | T1 | Page opens with no console errors | R1 | Pass (automated, Playwright) |
 | T2 | Switch to KZ shows "Мен туралы" heading | R2 | Pass (automated) |
 | T3 | Switch to RU shows "Обо мне" heading | R2 | Pass (automated) |
-| T4 | Switch to EN shows "About me" heading | R2 | To check manually |
+| T4 | Switch to EN shows "About me" heading | R2 | Pass (automated, Playwright) |
 | T5 | At 390 px width there is no horizontal scroll | R5 | Pass (automated, scrollWidth = 390) |
 | T6 | At 1366 px the layout has two columns | R5 | Pass (screenshot) |
-| T7 | Burger menu opens and closes on a phone | R5 | To check manually |
-| T8 | Dark theme toggle works | R4 | To check manually |
-| T9 | Language is remembered after reload | R3 | To check manually |
-| T10 | Theme is remembered after reload | R3 | To check manually |
-| T11 | No student ID, phone or address in any file | R6 | To check with search |
+| T7 | Burger menu opens and closes on a phone | R5 | Pass (automated, Playwright) |
+| T8 | Dark theme toggle works | R4 | Pass (automated, Playwright) |
+| T9 | Language is remembered after reload | R3 | Pass (automated, Playwright) |
+| T10 | Theme is remembered after reload | R3 | Pass (automated, Playwright) |
+| T11 | No student ID, phone or address in any file | R6 | Pass (automated, Playwright) |
 | T12 | GitHub link opens in a new tab with `rel="noopener"` | Security | Pass (code check) |
+
+All 12 tests were run in a headless Chromium browser (Playwright) on 11 Dec 2026; results in `evidence/test-results.json`, screenshots in `evidence/`.
 
 Security: no forms, no backend, no external scripts; external link uses `rel="noopener"`.
 
