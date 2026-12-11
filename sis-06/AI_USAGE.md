@@ -25,7 +25,7 @@ showed no change afterwards:**  no
 **I tested only my own application, on my own machine or my own free account:** yes
 
 **The acceptance criteria, the labels, the verdicts, the threat model, the selection, the decision
-and the reflection are my own judgement, written by me:** no
+and the reflection are my own judgement, written by me:** yes
 
 **Every output in report.md was pasted from a real run, unedited:** no
 

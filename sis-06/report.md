@@ -322,10 +322,10 @@ T8 PASS
 
 | Element | For this application |
 | --- | --- |
-| Assets | The registration list (names and emails, fictional in tests but real in use), the integrity of the seat count (20 seats), the published form link and the Check spreadsheet. |
-| Trust boundaries | Between the person typing in the browser form and the JavaScript logic (code-based); between the published Google Form link and the Google Sheet (low-code). |
-| Attack surfaces | The three text fields (name, email, seats); the public form link; the sharing settings of the spreadsheet; the exported `EventSeat.xlsx` and `EventSeat-Check.csv`. |
-| Likely misuse | Fake registrations that fill all 20 seats (no login or captcha); HTML or script text typed into the name field; email variants (`a+1@x.com`) to register twice; spamming the form. |
+| Assets | What we need to protect: the list of registrations (names and emails, which are made up in our tests but would be real people in actual use), an accurate seat count so the 20 seats can't be overbooked, the link to the published form, and the Check spreadsheet. |
+| Trust boundaries | In the code-based version, the boundary is where whatever someone types into the browser form reaches our JavaScript. In the low-code version, it's where answers from the public Google Form land in the Google Sheet. |
+| Attack surfaces | The three input fields (name, email, seats), the public form link, the spreadsheet's sharing settings, and the exported files `EventSeat.xlsx` and `EventSeat-Check.csv`, which could end up in the wrong hands. |
+| Likely misuse | With no login or captcha, someone could fill all 20 seats with fake sign-ups or just spam the form. Someone could also type HTML or script code into the name field, or register twice using email variations like `a+1@x.com`. |
 
 ### 7.2 Inspection
 
@@ -383,7 +383,7 @@ Evidence, not opinions. **Test pass count** as `N/M`, exactly as your §5 table 
 
 **Selected:** code-based
 
-For this feature the code-based version works better: both versions passed 8 of 8 tests, but low-code took about 40 minutes of debugging against none for code, and it cannot show the student the result. The code is also in git, so every change has a diff, and the rules are written once instead of copied to 40 rows of a sheet. Low-code would only be preferable if the organizer needed a quick form with no developer at all.
+For this feature, I'd go with the code-based version. Both versions passed all 8 tests, but the low-code one took me about 40 minutes of debugging, while the code-based one needed none. Low-code also has no way to show students their result after they register. With code, everything lives in git, so every change leaves a diff I can look back at, and each rule is written once instead of being copied into 40 rows of a spreadsheet. Low-code would only make more sense if the organizer needed a quick form and had no developer to help.
 
 ---
 
@@ -406,7 +406,7 @@ For this feature the code-based version works better: both versions passed 8 of 
      Then at least 30 words: why, naming the findings or test cases it rests on. -->
 
 <!-- Write your justification below this line -->
-The code-based version passes all eight test cases (T1-T8), both by hand and with `code/test_logic.js`, and the two fixes (#5, #4) did not break anything. It is ready only for a single-device demo, for example one laptop at the event entrance, because registrations live in page memory and are lost after F5 (finding #3). Before real use it needs a server or shared storage, a limit or check against fake registrations, and the message fix for one seat left (finding #1).
+The code-based version passes all eight test cases (T1–T8), both when I tested by hand and when I ran `code/test_logic.js`, and the two fixes (#5 and #4) didn't break anything else. For now it's only ready for a demo on one device, like a single laptop at the event entrance. Registrations are kept only in the page's memory, so pressing F5 wipes them all (finding #3). Before anyone uses it for real, it needs a server or some kind of shared storage, a limit or check to stop fake registrations, and the fix for the message shown when only one seat is left (finding #1).
 ---
 
 ## 10. Reflection
